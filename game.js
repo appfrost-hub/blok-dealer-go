@@ -105,7 +105,7 @@ function roadSpot(minD=0,maxD=1e9,from=P){
   let pool=null;if(maxD<700){pool=segs.filter(s=>Math.hypot((s.x1+s.x2)/2-from.x,(s.z1+s.z2)/2-from.z)<maxD+15&&s.w>2);if(!pool.length)pool=null}
   for(let t=0;t<300;t++){
     let s;if(pool)s=pick(pool);else{const v=Math.random()*segTot;let lo=0,hi=segs.length-1;while(lo<hi){const mid=(lo+hi)>>1;if(segs[mid].cum<v)lo=mid+1;else hi=mid}s=segs[lo]}
-    const f=Math.random(),off=s.c?(Math.random()<.5?-1:1)*(AH(s.w)+1.9):rnd(-1,1)*Math.max(0,s.w/2-1.2);
+    const f=Math.random(),off=s.c?(Math.random()<.5?-1:1)*(SWE(s.w)-.6):rnd(-1,1)*Math.max(0,s.w/2-1.2);
     const p={x:s.x1+(s.x2-s.x1)*f-(s.z2-s.z1)/s.len*off,z:s.z1+(s.z2-s.z1)*f+(s.x2-s.x1)/s.len*off};
     const d=Math.hypot(p.x-from.x,p.z-from.z);
     if(d>=minD&&d<=maxD&&Math.abs(p.x)<HALF-15&&Math.abs(p.z)<HALF-15&&!blocked(p.x,p.z,.6))return p;
@@ -238,7 +238,7 @@ function buildWorld(m){
   scene.add(new THREE.Mesh(geo(RP,RC),cutMat(new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}))));
 
   // lantaarns
-  for(const r of cars){const p=r.p;let acc=0;for(let i=0;i+3<p.length;i+=2){const x1=p[i]/10,z1=p[i+1]/10,x2=p[i+2]/10,z2=p[i+3]/10,len=Math.hypot(x2-x1,z2-z1);if(!len)continue;for(let d=(30-acc%30)%30;d<len;d+=30){const s=(Math.floor((acc+d)/30)%2?1:-1)*(AH(r.w)+1.3),x=x1+(x2-x1)/len*d-(z2-z1)/len*s,z=z1+(z2-z1)/len*d+(x2-x1)/len*s;if(inside(x,z,5)&&!blocked(x,z,.3))lampPos.push([x,z])}acc+=len}}
+  for(const r of cars){const p=r.p;let acc=0;for(let i=0;i+3<p.length;i+=2){const x1=p[i]/10,z1=p[i+1]/10,x2=p[i+2]/10,z2=p[i+3]/10,len=Math.hypot(x2-x1,z2-z1);if(!len)continue;for(let d=(30-acc%30)%30;d<len;d+=30){const s=(Math.floor((acc+d)/30)%2?1:-1)*(AH(r.w)+(WIDE(r.w)?1.3:.5)),x=x1+(x2-x1)/len*d-(z2-z1)/len*s,z=z1+(z2-z1)/len*d+(x2-x1)/len*s;if(inside(x,z,5)&&!blocked(x,z,.3))lampPos.push([x,z])}acc+=len}}
   const keep=new Map();for(const l of lampPos){const k=Math.round(l[0]/14)+','+Math.round(l[1]/14);if(!keep.has(k))keep.set(k,l)}
   const LP=[...keep.values()],dmy=new THREE.Object3D();
   const pole=new THREE.InstancedMesh(new THREE.CylinderGeometry(.09,.12,5,6),MAT('#2a2430'),LP.length);
@@ -339,7 +339,7 @@ function bikeMesh(){const g=new THREE.Group(),c=pick(['#c03040','#2a5a8a','#1a1a
   const w=new THREE.TorusGeometry(.32,.04,6,16);const m=mg([[w,'#1a1a1a',0,.34,.5,0,Math.PI/2,0],[w,'#1a1a1a',0,.34,-.5,0,Math.PI/2,0],[gBox(.05,.05,.95),c,0,.62,0],[gBox(.05,.5,.05),c,0,.5,-.18,.3,0,0],[gBox(.05,.45,.05),c,0,.55,.4,-.3,0,0],[gBox(.4,.04,.04),'#333',0,.82,.48],[gBox(.14,.05,.24),'#111',0,.82,-.2]]);
   g.add(m);scene.add(g);g.scale.setScalar(1.45);return g}
 function animH(g,t,mv,sp=10,aim){const u=g.userData,s=mv?Math.sin(t*sp)*.7:0;if(mv)g.position.y+=Math.abs(Math.cos(t*sp))*.06*g.scale.x;u.lL.rotation.x=s;u.lR.rotation.x=-s;u.aL.rotation.x=-s*.8;u.aR.rotation.x=aim?-1.5:s*.8}
-const SPOT=w=>Math.max(w/2+1.15,w/4+2.75),AH=w=>SPOT(w)+1.3,BIKE=w=>AH(w)+1.15,SWE=w=>AH(w)+2.5,CURB=.16;
+const WIDE=w=>w>=5.5,LANEO=w=>w/4+.35,SPOT=w=>LANEO(w)+2.42,AH=w=>WIDE(w)?SPOT(w)+1.25:w/2+1.1,BIKE=w=>WIDE(w)?AH(w)+1.15:AH(w),SWE=w=>AH(w)+(WIDE(w)?2.5:1.9),CURB=.16;
 var SEGG=new Map();
 function segAdd(roads){for(const r of roads){const p=r.p;for(let i=0;i+3<p.length;i+=2){const x1=p[i]/10,z1=p[i+1]/10,x2=p[i+2]/10,z2=p[i+3]/10;if(x1===x2&&z1===z2)continue;const sg={x1,z1,x2,z2,ah:AH(r.w),sw:SWE(r.w)},e=sg.sw;
   for(let gx=Math.floor((Math.min(x1,x2)-e)/20);gx<=Math.floor((Math.max(x1,x2)+e)/20);gx++)for(let gz=Math.floor((Math.min(z1,z2)-e)/20);gz<=Math.floor((Math.max(z1,z2)+e)/20);gz++){const k=gx+','+gz;let L=SEGG.get(k);if(!L)SEGG.set(k,L=[]);L.push(sg)}}}}
@@ -425,7 +425,7 @@ function spawnCop(far){
 const COPR=13;
 const CARC=['#a03040','#2f5f9f','#d8d8d8','#3a3a42','#c8a040','#3f7a4a','#7a3fa0','#e06a2a'];
 function spawnCar(parked){const e={x:0,z:0,a:0,w:null,speed:0,driver:!parked,ph:0};e.g=carMesh(pick(CARC));cars.push(e);return e}
-function freeSpot(a,b){for(let k=0;k<90;k++){const s=pick(SPOTS);if(s.occ)continue;const d=Math.hypot(s.x-P.x,s.z-P.z);if(d>=a&&d<=b&&carFree(null,s.x,s.z))return s}return null}
+function freeSpot(a,b){const n=SPOTS.length,o=Math.floor(Math.random()*n);for(let k=0;k<n;k++){const s=SPOTS[(o+k*37)%n];if(s.occ)continue;const d=Math.hypot(s.x-P.x,s.z-P.z);if(d>=a&&d<=b&&carFree(null,s.x,s.z))return s}return null}
 function spawnCoin(){const p=roadSpot(8,260);coins.push({...p,big:Math.random()<.12,ph:rnd(0,6)})}
 
 // ================= invoer
@@ -1231,19 +1231,19 @@ function sndPop(){let el=$('sndPop');if(!el){el=document.createElement('div');el
   el.innerHTML=`<h3>Instellingen</h3>${row('mus','mv','Muziek')}${row('sfx','sv','Game-geluid')}<div class="sr"><b>Stemmen</b><button class="btn${SND.vox?'':' ghost'}" data-t="vox">${SND.vox?'Aan':'Uit'}</button></div><button class="btn ghost" id="sndClose">Sluiten</button>`;el.classList.add('on')}
 
 // ================= stoepen, rijstroken, straatmeubilair
-function stroll(e,gr,sp,dt,edge){walk(e,gr,sp,dt);const r=e.w&&gr.roads[e.w.r],off=r&&r.c?AH(r.w)+(edge?.58:1.85):0;
+function stroll(e,gr,sp,dt,edge){walk(e,gr,sp,dt);const r=e.w&&gr.roads[e.w.r],off=r&&r.c?AH(r.w)+(edge?(WIDE(r.w)?.58:-.75):(WIDE(r.w)?1.85:.95)):0;
   if(!e.sd)e.sd=Math.random()<.5?1:-1;let tx=-Math.sin(e.a)*off*e.sd,tz=Math.cos(e.a)*off*e.sd;if(e.ox!==undefined&&off&&Math.hypot(tx-e.ox,tz-e.oz)>Math.hypot(tx+e.ox,tz+e.oz)){e.sd=-e.sd;tx=-tx;tz=-tz}if(e.ox===undefined){e.ox=tx;e.oz=tz}else{const k=Math.min(1,dt*3);e.ox+=(tx-e.ox)*k;e.oz+=(tz-e.oz)*k}}
 function unOff(e){if(e.ox){e.x+=e.ox;e.z+=e.oz}e.ox=0;e.oz=0}
 function carAt(x,z,r=.45){for(const c of cars){if(c===P.car)continue;const cx=c.rx??c.x,cz=c.rz??c.z;if(Math.abs(cx-x)>4||Math.abs(cz-z)>4)continue;const ca=Math.cos(c.a),sa=Math.sin(c.a),dx=x-cx,dz=z-cz,f=Math.max(-1.5,Math.min(1.5,dx*ca+dz*sa));if(Math.hypot(dx-ca*f,dz-sa*f)<1.17+r)return true}return false}
-const laneOf=c=>{const r=c.w&&CG.roads[c.w.r];return r?r.w/4+.35:1.4};
+const laneOf=c=>{const r=c.w&&CG.roads[c.w.r];return r?LANEO(r.w):1.4};
 function streetProps(m,dmy){
   const T={bench:[],bin:[],plant:[],rack:[],sign:[],awn:[],win:[],zebra:[],stop:[]},AC=['#c03040','#2a6a4a','#d88a2a','#2a4a8a','#7a3a7a','#c8b040','#e05a8a'];
   for(const r of m.roads){if(!r.c)continue;const p=r.p;let acc=0;
     for(let i=0;i+3<p.length;i+=2){const x1=p[i]/10,z1=p[i+1]/10,x2=p[i+2]/10,z2=p[i+3]/10,len=Math.hypot(x2-x1,z2-z1);if(len<6)continue;const ux=(x2-x1)/len,uz=(z2-z1)/len,a=Math.atan2(uz,ux);
       for(let d=4+hash(i,len)*8;d<len-3;d+=9+hash(d,i)*10){for(const sd of [-1,1]){const h=hash(Math.round(x1+d),Math.round(z1*sd+d));
-        const at=o=>[x1+ux*d-uz*o*sd,z1+uz*d+ux*o*sd];const [bx,bz]=at(AH(r.w)+3.0),[sx,sz]=at(AH(r.w)+1.4);
+        const at=o=>[x1+ux*d-uz*o*sd,z1+uz*d+ux*o*sd];const [bx,bz]=at(SWE(r.w)+.5),[sx,sz]=at(AH(r.w)+(WIDE(r.w)?1.4:.75));
         if(!inside(sx,sz,10))continue;
-        if(blocked(bx,bz,.3)&&!blocked(sx,sz,.4)&&h<.42){const [ax,az]=at(AH(r.w)+2.2);T.awn.push([ax,az,a+(sd>0?0:Math.PI),AC[Math.floor(h*97)%AC.length]]);const [wx,wz]=at(AH(r.w)+2.52);T.win.push([wx,wz,a+(sd>0?0:Math.PI)]);continue}
+        if(blocked(bx,bz,.3)&&!blocked(sx,sz,.4)&&h<.42){const [ax,az]=at(SWE(r.w)-.3);T.awn.push([ax,az,a+(sd>0?0:Math.PI),AC[Math.floor(h*97)%AC.length]]);const [wx,wz]=at(SWE(r.w)+.02);T.win.push([wx,wz,a+(sd>0?0:Math.PI)]);continue}
         if(blocked(sx,sz,.5))continue;
         const k=h<.55?'bench':h<.68?'bin':h<.8?'plant':h<.88?'rack':h<.94?'sign':'stop';T[k].push([sx,sz,a+(sd>0?0:Math.PI)])}}}}
   // zebrapaden bij kruispunten
@@ -1345,7 +1345,7 @@ var NAV=null,SPOTS=[];
 function navBuild(){const N=new Map();const node=(k,x,z)=>{let n=N.get(k);if(!n){n={k,x,z,e:[]};N.set(k,n)}return n};
   for(const r of CG.roads){const p=r.p;for(let i=0;i+3<p.length;i+=2){const a=node(p[i]+','+p[i+1],p[i]/10,p[i+1]/10),b=node(p[i+2]+','+p[i+3],p[i+2]/10,p[i+3]/10),L=Math.hypot(a.x-b.x,a.z-b.z);if(!L||!inside(a.x,a.z,22)||!inside(b.x,b.z,22))continue;a.e.push([b,L,r.w]);b.e.push([a,L,r.w])}}
   NAV=[...N.values()].filter(n=>n.e.length);
-  for(const n of NAV)for(const [o,L,w] of n.e){if(n.k>o.k||L<13||w<3)continue;const ux=(o.x-n.x)/L,uz=(o.z-n.z)/L;
+  for(const n of NAV)for(const [o,L,w] of n.e){if(n.k>o.k||L<13||!WIDE(w))continue;const ux=(o.x-n.x)/L,uz=(o.z-n.z)/L;
     for(let d=7;d<L-6;d+=8.5)for(const sd of [1,-1]){const off=SPOT(w),x=n.x+ux*d-uz*off*sd,z=n.z+uz*d+ux*off*sd;if(!inside(x,z,25)||blocked(x,z,1.3))continue;
       SPOTS.push({x,z,a:sd>0?Math.atan2(uz,ux):Math.atan2(-uz,-ux),from:sd>0?n:o,to:sd>0?o:n,w,occ:null})}}}
 function nearNode(x,z,a){let best=null,bd=1e9;for(const n of NAV){const dx=n.x-x,dz=n.z-z;if(Math.abs(dx)>60||Math.abs(dz)>60)continue;let d=Math.hypot(dx,dz);if(a!==undefined&&d>1&&(dx*Math.cos(a)+dz*Math.sin(a))<0)d+=25;if(d<bd){bd=d;best=n}}return best}
@@ -1353,14 +1353,14 @@ function astar(s,g){if(s===g)return [s];const G=new Map([[s,0]]),F=new Map(),ope
   while(open.length&&it++<6000){let bi=0;for(let i=1;i<open.length;i++)if(open[i][0]<open[bi][0])bi=i;const [,n]=open.splice(bi,1)[0];if(n===g){const out=[n];let c=n;while(F.has(c)){c=F.get(c);out.unshift(c)}return out}
     if(seen.has(n))continue;seen.add(n);for(const [o,L] of n.e){const ng=G.get(n)+L;if(ng<(G.get(o)??1e9)){G.set(o,ng);F.set(o,n);open.push([ng+Math.hypot(o.x-g.x,o.z-g.z),o])}}}return null}
 function lanePts(nodes){const pts=[];for(let i=0;i<nodes.length;i++){const n=nodes[i],a=nodes[Math.max(0,i-1)],b=nodes[Math.min(nodes.length-1,i+1)];let dx=b.x-a.x,dz=b.z-a.z;const L=Math.hypot(dx,dz)||1;dx/=L;dz/=L;
-  const w=(n.e.find(e=>e[0]===b||e[0]===a)||[0,0,6])[2],ln=w/4+.35;pts.push([n.x-dz*ln,n.z+dx*ln])}return pts}
+  const w=(n.e.find(e=>e[0]===b||e[0]===a)||[0,0,6])[2],ln=LANEO(w);pts.push([n.x-dz*ln,n.z+dx*ln])}return pts}
 function carTrip(c){if(c.spot){c.spot.occ=null;c.spot=null}c.path=null;c.pi=0;c.state='drive';
   const st=nearNode(c.x,c.z,c.a);if(!st)return;let goal=null,spot=null;
   if(!c.police){for(let k=0;k<25;k++){const s=pick(SPOTS);const dp=Math.hypot(s.x-P.x,s.z-P.z),dc=Math.hypot(s.x-c.x,s.z-c.z);if(s.occ||dp>170||dc<40)continue;spot=s;goal=s.from;break}}
   if(!goal){for(let k=0;k<20;k++){const n=pick(NAV);const dp=Math.hypot(n.x-P.x,n.z-P.z),dc=Math.hypot(n.x-c.x,n.z-c.z);if(dp<170&&dc>50){goal=n;break}}}
   if(!goal)return;const route=astar(st,goal);if(!route)return;
   const pts=lanePts(route);
-  if(spot){spot.occ=c;c.spot=spot;const ux=Math.cos(spot.a),uz=Math.sin(spot.a),ln=spot.w/4+.35;pts.push([spot.x-ux*5.5+uz*(SPOT(spot.w)-ln)*.5,spot.z-uz*5.5-ux*(SPOT(spot.w)-ln)*.5]);pts.push([spot.x,spot.z])}
+  if(spot){spot.occ=c;c.spot=spot;const ux=Math.cos(spot.a),uz=Math.sin(spot.a),ln=LANEO(spot.w);pts.push([spot.x-ux*5.5+uz*(SPOT(spot.w)-ln)*.5,spot.z-uz*5.5-ux*(SPOT(spot.w)-ln)*.5]);pts.push([spot.x,spot.z])}
   c.path=pts;c.pi=0;
 }
 function carPark(c,s,tm){c.x=c.rx=s.x;c.z=c.rz=s.z;c.a=s.a;s.occ=c;c.spot=s;c.state='parked';c.park=tm;c.speed=0;c.path=null}
@@ -1400,7 +1400,7 @@ function start(){
   for(let i=0;i<7;i++)spawnDealer();for(let i=0;i<4;i++)spawnKlant();for(let i=0;i<30;i++)spawnCiv();for(let i=0;i<5;i++)spawnBike();for(let i=0;i<7;i++)spawnCop();
   for(let i=0;i<11;i++)spawnCar(false);for(let i=0;i<12;i++)spawnCar(true);
   for(let i=0;i<4;i++){const c=carMesh('#fff',true);const e={x:0,z:0,a:0,w:null,speed:0,driver:true,police:1,g:c};const q=roadSpot(60,200);e.x=q.x;e.z=q.z;cars.push(e)}
-  for(const c of cars){if(c.police)continue;const s=freeSpot(c.driver?15:12,c.driver?150:130);if(!s){c.x=1e4;continue}carPark(c,s,c.driver?(Math.random()<.5?rnd(0,2):rnd(4,30)):1e9)}
+  for(const c of cars){if(c.police)continue;const s=freeSpot(c.driver?15:12,c.driver?260:220);if(!s){c.x=1e4;continue}carPark(c,s,c.driver?(Math.random()<.5?rnd(0,2):rnd(4,30)):1e9)}
   for(let i=cars.length-1;i>=0;i--)if(cars[i].x>=1e4){scene.remove(cars[i].g);cars.splice(i,1)}
   for(const c of civs){const q=roadSpot(10,105);c.x=q.x;c.z=q.z;placeOn(c,PG,true)}
   makeBirds();
