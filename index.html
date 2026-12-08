@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Blok Dealer Go</title>
+<meta name="claude:search" content="Een 3D-straatgame met eigen muziek (lo-fi, drum and bass en dub) en geluidseffecten in het nachtelijke centrum van Geel (België), gebouwd op een echte kaart uit OpenStreetMap met bredere straten. Je loopt met een zwevende joystick, A- en B-knoppen zoals een oude handheld, raapt munten, koopt verzonnen wietstrains bij dealers aan 10 munten per gram en verkoopt aan klanten voor respect. Met respect koop je wapens in een garage, vanaf level 5 kun je auto's stelen met een tool die ergens op de kaart ligt, en politie met een zichtcirkel achtervolgt en beschiet je. Er is ook een coffeeshop om te chillen en te smoken.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+/* VOICE: speels, straat, kattig, een arcadegame in je broekzak
+   IDEA: een handheld-console waarmee je door het echte Geel loopt, 's nachts
+   PICTURE: de 3D-wijk zelf: verlichte ramen, lantaarnpalen, neon van de coffeeshop, zwaailichten
+   COLOUR and TYPE: aubergine nacht, bladgroen accent, muntgoud, sirene-rood; Bungee voor koppen, Rubik voor tekst
+   LAYOUT: spel vult het scherm, HUD bovenaan in één kolom, zwevende joystick links, A/B rechts onder */
+:root{color-scheme:dark;--bg:#1a1024;--pan:#2b1a36;--ink:#f4eefa;--dim:#bba9c8;--leaf:#8ee05a;--gold:#ffcf3f;--red:#ff5a6e;--line:#4a3058}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.45 Rubik,system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+#touch{position:fixed;inset:0;z-index:1}
+h1,h2,h3{font-family:Bungee,Impact,sans-serif;font-weight:400;margin:0;line-height:1.05}
+.top{position:fixed;left:0;right:0;top:0;z-index:2;padding:max(8px,env(safe-area-inset-top)) 10px 0;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
+.row{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;align-items:center}
+.pill{background:rgba(26,16,36,.86);border:2px solid var(--line);border-radius:999px;padding:5px 11px;display:flex;gap:6px;align-items:center;font-weight:800;font-size:15px;white-space:nowrap;color:var(--ink)}
+.pill svg{width:18px;height:18px;flex:none}
+button.pill{pointer-events:auto;cursor:pointer;font-family:inherit}
+.bars{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:min(300px,80vw)}
+.bar{height:9px;border-radius:9px;background:rgba(26,16,36,.86);border:2px solid var(--line);overflow:hidden}
+.bar i{display:block;height:100%;width:100%;background:var(--red);transition:width .15s}
+.bar.sta i{background:#6fd3ff}
+#near{background:rgba(26,16,36,.86);border:2px solid var(--line);border-radius:14px;padding:4px 12px;font-size:14px;color:var(--dim);white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis}
+#near b{color:var(--ink)}
+#wantP{display:none;border-color:var(--red);color:#fff;background:#a0182c;animation:blink .6s infinite alternate}
+@keyframes blink{to{background:#2a3fa0;border-color:#6fa0ff}}
+#highP{display:none;border-color:#ff9be0;color:#ff9be0}
+#prompt{position:fixed;left:50%;bottom:calc(max(18px,env(safe-area-inset-bottom)) + 150px);transform:translateX(-50%);z-index:2;background:rgba(26,16,36,.9);border:2px solid var(--leaf);border-radius:12px;padding:6px 14px;font-weight:600;white-space:nowrap;pointer-events:none;display:none}
+#prompt b{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#c2185b;color:#fff;font:13px Bungee,sans-serif;margin-right:6px}
+#joyB{position:fixed;width:130px;height:130px;margin:-65px 0 0 -65px;border-radius:50%;border:3px solid rgba(142,224,90,.5);background:radial-gradient(circle,rgba(142,224,90,.12),rgba(26,16,36,.45) 70%);z-index:2;pointer-events:none;display:none}
+#joyK{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#c4ff96,#5fae35 70%);box-shadow:0 6px 14px rgba(0,0,0,.5)}
+#hint{position:fixed;left:max(16px,env(safe-area-inset-left));bottom:calc(max(16px,env(safe-area-inset-bottom)) + 4px);z-index:2;color:var(--dim);font-size:13px;pointer-events:none;max-width:44vw}
+.pad{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));z-index:3;width:178px;height:190px}
+.gb{position:absolute;border-radius:50%;border:0;font:22px Bungee,sans-serif;color:#fff;cursor:pointer;box-shadow:0 6px 0 rgba(0,0,0,.45),inset 0 -4px 0 rgba(0,0,0,.25);touch-action:none}
+.gb:active,.gb.on{transform:translateY(3px);box-shadow:0 3px 0 rgba(0,0,0,.45)}
+#bA{right:0;bottom:56px;width:78px;height:78px;background:#c2185b}
+#bB{right:92px;bottom:10px;width:70px;height:70px;background:#7b1fa2}
+#bF{right:96px;bottom:104px;width:62px;height:62px;background:#e64a19;display:none}
+#bF svg{width:30px;height:30px;display:block;margin:auto}
+#wpn{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:calc(max(18px,env(safe-area-inset-bottom)) + 196px);z-index:3;display:none}
+.gb small{display:block;font:10px Rubik,sans-serif;opacity:.8;margin-top:-3px}
+#toast{position:fixed;left:50%;top:40%;transform:translate(-50%,10px);opacity:0;z-index:4;background:var(--pan);border:2px solid var(--leaf);border-radius:12px;padding:9px 16px;font-weight:600;transition:.25s;pointer-events:none;max-width:86vw;text-align:center}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#toast.bad{border-color:var(--red)}
+#load{position:fixed;inset:0;z-index:6;display:grid;place-items:center;background:var(--bg);text-align:center;padding:20px}
+#load h1{font-size:clamp(34px,9vw,56px);color:var(--leaf)}
+#load p{color:var(--dim)}
+#hit{position:fixed;inset:0;z-index:2;pointer-events:none;box-shadow:inset 0 0 120px rgba(255,30,50,.0);transition:box-shadow .3s}
+.sheet{position:fixed;inset:0;display:none;align-items:flex-end;justify-content:center;background:rgba(10,5,14,.55);z-index:5}
+.sheet.on{display:flex}
+.card{width:min(560px,100%);max-height:88dvh;overflow:auto;background:var(--pan);border:3px solid var(--line);border-bottom:0;border-radius:22px 22px 0 0;padding:18px 16px max(18px,env(safe-area-inset-bottom));touch-action:pan-y;animation:up .28s ease-out;user-select:text}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+@media(prefers-reduced-motion:reduce){.card{animation:none}#toast{transition:none}#wantP{animation:none}}
+.dhead{display:flex;gap:14px;align-items:center;margin-bottom:12px}
+.dhead svg{width:92px;height:92px;flex:none;border-radius:18px;background:#3a2448}
+.dhead h2{font-size:26px}
+.say{background:#3a2448;border-radius:4px 14px 14px 14px;padding:8px 12px;margin-top:6px;color:var(--dim);font-size:15px}
+.st{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;border-top:2px solid var(--line);padding:12px 0}
+.st h3{font-size:16px}
+.meta{font-size:13px;color:var(--dim)}
+.rar{display:inline-block;font-size:11px;font-weight:800;border-radius:6px;padding:1px 6px;margin-left:4px;color:#1d1226;vertical-align:1px}
+.buy{display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+.step{display:flex;align-items:center;border:2px solid var(--line);border-radius:10px;overflow:hidden}
+.step button{width:40px;height:40px;border:0;background:#3a2448;color:var(--ink);font:800 20px Rubik,sans-serif;cursor:pointer}
+.step span{width:44px;text-align:center;font-weight:800;white-space:nowrap}
+.btn{min-height:44px;border:0;border-radius:12px;padding:0 16px;font:15px Bungee,sans-serif;cursor:pointer;background:var(--leaf);color:#1d1226;white-space:nowrap}
+.btn:disabled{background:#4a3a52;color:#8d7c98;cursor:not-allowed}
+.btn.ghost{background:transparent;color:var(--ink);border:2px solid var(--line);width:100%;margin-top:10px}
+.btn.red{background:var(--red);color:#fff}
+.dex{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:14px 0}
+.dx{border:2px solid var(--line);border-radius:14px;padding:10px;background:#3a2448}
+.dx.no{opacity:.5}
+.dx h3{font-size:13px;margin:4px 0 2px}
+.stats{display:flex;gap:8px;flex-wrap:wrap}
+.stats .pill{border-radius:12px;font-size:14px}
+.small{font-size:13px;color:var(--dim);margin-top:10px}
+button:focus-visible{outline:3px solid var(--leaf);outline-offset:2px}
+#osm{position:fixed;left:50%;transform:translateX(-50%);bottom:max(2px,env(safe-area-inset-bottom));z-index:2;font-size:10px;color:rgba(244,238,250,.5);pointer-events:none;white-space:nowrap}
+#tut{display:none;pointer-events:auto;background:rgba(26,16,36,.92);border:2px solid #ffcf3f;border-radius:14px;padding:6px 8px 6px 12px;font-size:14px;max-width:92vw;color:var(--ink)}
+#tut span{font-weight:600}
+#tut button{margin-left:8px;background:none;border:1px solid #ffcf3f;color:#ffcf3f;border-radius:9px;padding:2px 8px;font:600 12px Rubik,sans-serif;cursor:pointer}
+.sgrid{display:grid;grid-template-columns:1fr 1fr;gap:4px 12px;font-size:13px}
+.sgrid div{display:flex;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,.08);padding:3px 0}
+.sgrid span{color:var(--dim)}
+#sndPop{display:none;position:fixed;z-index:6;top:calc(max(8px,env(safe-area-inset-top)) + 96px);left:50%;transform:translateX(-50%);width:min(320px,90vw);background:rgba(26,16,36,.96);border:2px solid var(--line);border-radius:18px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+#sndPop.on{display:block}
+#sndPop h3{margin:0 0 8px}
+#sndPop .sr{display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center;margin-bottom:12px}
+#sndPop .sr .btn{width:auto;margin:0;padding:6px 12px}
+#sndPop input{grid-column:1/3;width:100%;accent-color:#8ee05a}
+#sndPop input:disabled{opacity:.35}
+
+/* ===== ontwerp D (vormen en letters), echte kleuren ===== */
+:root{--bg:#141019;--pan:#1f1829;--ink:#f6f1ff;--dim:#c3b6d4;--leaf:#8ee05a;--gold:#ffcf3f;--red:#ff4a5e;--line:#3d3050;--px:'Press Start 2P',monospace;--vt:VT323,monospace}
+html,body{font:20px/1.25 var(--vt)}
+h1,h2,h3{font-family:var(--px);line-height:1.35}
+h2{font-size:15px!important}h3{font-size:11px!important}
+.top{gap:5px}
+.top>.row:first-child{background:rgba(20,16,25,.92);border:4px solid #3d3050;box-shadow:0 0 0 2px #000;padding:6px 4px;gap:2px 6px;width:min(372px,96vw)}
+.pill{background:transparent;border:0;border-radius:0;padding:3px 4px;font:10px var(--px);color:#f6f1ff;gap:5px}
+.pill svg{width:13px;height:13px}
+button.pill{background:#3d3050;color:#ffcf3f;pointer-events:auto}
+.bars{width:min(372px,96vw);gap:8px}
+.bar{height:13px;border-radius:0;background:#141019;border:3px solid #000}
+.bar i{background:repeating-linear-gradient(90deg,#ff4a5e 0 9px,transparent 9px 12px)!important;transition:none}
+.bar.sta i{background:repeating-linear-gradient(90deg,#4ad8ff 0 9px,transparent 9px 12px)!important}
+#near{background:rgba(20,16,25,.9);border:3px solid #ffcf3f;border-radius:0;font:22px/1 var(--vt);color:#c3b6d4;padding:3px 10px;text-transform:uppercase}
+#near b{color:#ffcf3f}
+#wantP{background:#c0182c;color:#fff;border:3px solid #000;border-radius:0;font:10px var(--px)}
+@keyframes blink{to{background:#2a3fc0}}
+#highP{background:#141019;color:#ff9be0;border:3px solid #ff9be0;border-radius:0;font:10px var(--px)}
+#mini{position:fixed;z-index:2;right:max(10px,env(safe-area-inset-right));top:calc(max(8px,env(safe-area-inset-top)) + 118px);width:76px;height:76px;image-rendering:pixelated;border:3px solid #000;pointer-events:none}
+#prompt{background:#1f1829;border:4px solid #ffcf3f;border-radius:0;box-shadow:0 0 0 3px #000;font:10px/1.6 var(--px);color:#f6f1ff;padding:8px 12px}
+#prompt b{border-radius:0;background:#d81b60;color:#fff;font:10px var(--px);width:22px;height:22px}
+#joyB{border:0;border-radius:0;background:linear-gradient(#2a2233,#2a2233) center/44px 130px no-repeat,linear-gradient(#2a2233,#2a2233) center/130px 44px no-repeat;opacity:.9}
+#joyK{width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:4px;background:#8ee05a;box-shadow:inset 0 -4px 0 #4a8a2a}
+.gb{font:15px var(--px);box-shadow:0 5px 0 rgba(0,0,0,.5),0 0 0 3px #000}
+#bA{background:#d81b60}#bB{background:#7b3fc0}#bF{background:#e65a19}
+.gb small{font:16px var(--vt);margin-top:2px;opacity:.9}
+#hint{color:#fff;font:18px var(--vt);text-shadow:0 2px 0 #000}
+#toast{background:#1f1829;border:4px solid #8ee05a;border-radius:0;box-shadow:0 0 0 3px #000;color:#f6f1ff;font:11px/1.6 var(--px);padding:10px 14px}
+#toast.bad{border-color:#ff4a5e}
+#load h1{font-size:clamp(18px,6vw,30px)}
+.card{border:4px solid #3d3050;border-bottom:0;border-radius:0;box-shadow:0 -4px 0 #000}
+.dhead svg{border-radius:0}
+.say{border-radius:0;border:2px solid #3d3050;font-size:20px}
+.st{border-top:3px dashed #3d3050}
+.meta,.small{font-size:18px}
+.btn{border-radius:0;font:10px var(--px);box-shadow:0 4px 0 #2a5a18}
+.btn:disabled{box-shadow:none}
+.btn.ghost{box-shadow:none}
+.step{border-radius:0}.step button{font:12px var(--px)}.step span{font:12px var(--px)}
+.dx{border-radius:0}
+.stats .pill{border:2px solid #3d3050;background:#141019;font-size:9px}
+.rar{border-radius:0;font:16px var(--vt)}
+#tut{border-radius:0;font:18px var(--vt)}
+#tut button{border-radius:0;font:9px var(--px)}
+#sndPop{border-radius:0;box-shadow:0 0 0 3px #000}
+#osm{font:14px var(--vt);text-shadow:0 1px 0 #000}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="touch"></div>
+<div id="hit"></div>
+
+<div class="top">
+  <div class="row">
+    <div class="pill" title="Munten"><svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="9" fill="#ffcf3f"/><circle cx="10" cy="10" r="6" fill="none" stroke="#c48a00" stroke-width="2"/></svg><span id="coins">0</span></div>
+    <div class="pill" title="Wiet op zak"><svg viewBox="0 0 20 20"><path d="M10 18V9M10 9C7 9 3 6 2 2c4 0 7 3 8 7 1-4 4-7 8-7-1 4-5 7-8 7Zm0 0c-3 1-6 4-6 7 3 0 5-2 6-4 1 2 3 4 6 4 0-3-3-6-6-7Z" fill="#8ee05a"/></svg><span id="grams">0 g</span></div>
+    <div class="pill" title="Respect van klanten"><svg viewBox="0 0 20 20"><path d="M10 1.5l2.6 5.6 6 .7-4.5 4.1 1.2 6L10 14.9 4.7 17.9l1.2-6L1.4 7.8l6-.7Z" fill="#ff9be0"/></svg><span id="rep">0</span></div>
+    <div class="pill" id="lvl" title="Level">Lvl 1</div>
+    <button class="pill" id="stashBtn">Stash</button>
+    <button class="pill" id="sndBtn" aria-label="Geluid aan of uit"></button>
+  </div>
+  <div class="bars" title="Leven en adem"><div class="bar hp"><i id="hpb"></i></div><div class="bar sta"><i id="stb"></i></div></div>
+  <div id="near">Laden…</div>
+  <div id="tut"><span id="tutT"></span><button id="tutSkip">Overslaan</button></div>
+  <div class="row"><div class="pill" id="wantP">GEZOCHT</div><div class="pill" id="highP"></div></div>
+</div>
+
+<canvas id="mini" width="64" height="64" aria-label="Minikaart"></canvas>
+<div id="prompt"></div>
+<div id="joyB"><div id="joyK"></div></div>
+<div id="hint">Raak het scherm ergens aan om te lopen</div>
+<button class="pill" id="wpn"></button>
+<div class="pad">
+  <button class="gb" id="bF" aria-label="Schieten"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4"><circle cx="12" cy="12" r="7"/><path d="M12 1v6M12 17v6M1 12h6M17 12h6"/></svg></button>
+  <button class="gb" id="bB" aria-label="Sprinten">B<small>sprint</small></button>
+  <button class="gb" id="bA" aria-label="Actie">A<small>actie</small></button>
+</div>
+<div id="toast"></div>
+<div id="osm">Kaart: © OpenStreetMap-bijdragers</div>
+<div id="load"><div><h1>BLOK DEALER GO</h1><p id="loadT">Geel wordt gebouwd…</p></div></div>
+
+<div class="sheet" id="deal"><div class="card" id="dealCard"></div></div>
+<div class="sheet" id="shop"><div class="card" id="shopCard"></div></div>
+<div class="sheet" id="gar"><div class="card" id="garCard"></div></div>
+<div class="sheet" id="stash"><div class="card" id="stashCard"></div></div>
+<div class="sheet" id="keb"><div class="card" id="kebCard"></div></div>
+<div class="sheet" id="dead"><div class="card" id="deadCard"></div></div>
+
+<script src="three.min.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
