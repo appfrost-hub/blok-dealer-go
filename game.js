@@ -695,8 +695,8 @@ function update(dt,t){
   if(P.car){const ox=P.x,oz=P.z;driveCar(dt);ST('drive',Math.hypot(P.x-ox,P.z-oz))}
   else{
     const m=Math.min(1,Math.hypot(inp.x,inp.y));P.mv=m>.1;
-    const run=sprint&&P.st>0&&P.mv;P.run=run;P.st=Math.max(0,Math.min(100,P.st+(run?-28/(1+.12*S.up.stam):16)*dt));
-    const sp=(run?7.6:4.6)*m*(high?high.e.sp:1)*(1+.05*S.up.walk)*dt,ox=P.x,oz=P.z;
+    const run=sprint&&P.st>0&&P.mv;P.run=run;P.st=Math.max(0,Math.min(100,P.st+(run?-17/(1+.12*S.up.stam):20)*dt));
+    const sp=(run?10:4.8)*m*(high?high.e.sp:1)*(1+.05*S.up.walk)*dt,ox=P.x,oz=P.z;
     if(P.mv){const fx=Math.cos(camYaw),fz=Math.sin(camYaw),mx=fx*(-inp.y)-fz*inp.x,mz=fz*(-inp.y)+fx*inp.x;P.a=Math.atan2(mz,mx);const nx=P.x+mx/m*sp,nz=P.z+mz/m*sp;const stk=blocked(P.x,P.z,.45)||carAt(P.x,P.z);if(stk||!blocked(nx,P.z,.45)&&!carAt(nx,P.z))P.x=nx;if(stk||!blocked(P.x,nz,.45)&&!carAt(P.x,nz))P.z=nz}
     const dd=Math.hypot(P.x-ox,P.z-oz);ST('walk',dd);if(S.tut===0){tutN+=dd;if(tutN>12)tutNext(0)}
   }
@@ -738,7 +738,7 @@ function update(dt,t){
 function render(t,dt){
   if(!ready){draw();return}
   // speler
-  const g=P.g;place(g,P.x,P.z,P.a);animH(g,t,P.mv&&!busy,sprint?16:10,P.aimT>0&&!!S.wcur);g.userData.gun.visible=!!S.wcur;
+  const g=P.g;place(g,P.x,P.z,P.a);animH(g,t,P.mv&&!busy,P.run?19:10,P.aimT>0&&!!S.wcur);g.userData.gun.visible=!!S.wcur;
   ring.position.set(P.x,.13+gy(P.x,P.z),P.z);ring.visible=!P.car;trailTick(dt);birdTick(dt,t);
   for(const d of dealers){place(d.g,d.x,d.z,d.flee>0?d.a:Math.atan2(P.z-d.z,P.x-d.x));animH(d.g,t,d.flee>0,14);d.g.children.at(-1).position.y=2.55+Math.sin(t*3+d.ph)*.12;d.g.children.at(-1).visible=!(d.flee>0)}
   for(const k of klanten){place(k.g3,k.x,k.z,k.flee>0?k.a:Math.atan2(P.z-k.z,P.x-k.x));animH(k.g3,t,k.flee>0,14);k.g3.children.at(-1).position.y=2.55+Math.sin(t*3+k.ph)*.12;k.g3.children.at(-1).visible=!(k.flee>0)}
@@ -758,7 +758,8 @@ function render(t,dt){
   for(let i=tracers.length-1;i>=0;i--){tracers[i].t-=dt;if(tracers[i].t<=0){scene.remove(tracers[i].l);tracers[i].l.geometry.dispose();tracers.splice(i,1)}}
   // pijlen
   const tg=[nearestOf(dealers),nearestOf(klanten),{e:shop,d:Math.hypot(shop.x-P.x,shop.z-P.z)},{e:gar,d:Math.hypot(gar.x-P.x,gar.z-P.z)},{e:keb,d:Math.hypot(keb.x-P.x,keb.z-P.z)}];
-  arrows.forEach((ar,i)=>{const o=tg[i];if(!o||o.d<14){ar.visible=false;return}ar.visible=true;const a=Math.atan2(o.e.z-P.z,o.e.x-P.x),r=(P.car?4.2:2.4)+i*.55;ar.position.set(P.x+Math.cos(a)*r,.2,P.z+Math.sin(a)*r);ar.rotation.y=-a});
+  let bi=-1,bd=1e9;for(let i=1;i<tg.length;i++){const o=tg[i];if(o&&o.e&&o.d<bd){bd=o.d;bi=i}}const gy0=gy(P.x,P.z);
+  arrows.forEach((ar,i)=>{const o=tg[i];if(!o||!o.e||o.d<14||(i!==0&&i!==bi)){ar.visible=false;return}ar.visible=true;const a=Math.atan2(o.e.z-P.z,o.e.x-P.x),r=(P.car?5.6:3.4)+(i?.7:0);ar.position.set(P.x+Math.cos(a)*r,gy0+.12,P.z+Math.sin(a)*r);ar.rotation.y=-a});
   // camera
   camUpdate(dt,t);
   plight.position.set(P.x,6,P.z);
@@ -1230,7 +1231,7 @@ function start(){
   const kd=new THREE.Mesh(new THREE.BoxGeometry(2.6,2.6,.3),new THREE.MeshBasicMaterial({color:'#ffd08a'}));kd.position.set(keb.x,1.3,keb.z);scene.add(kd);
   const spit=new THREE.Mesh(new THREE.CylinderGeometry(.25,.4,1.4,10),MAT('#b0703a'));spit.position.set(keb.x+1.8,1.2,keb.z);scene.add(spit);
   const ag=new THREE.Shape();ag.moveTo(.8,0);ag.lineTo(-.4,-.55);ag.lineTo(-.15,0);ag.lineTo(-.4,.55);ag.closePath();
-  arrows=['#8ee05a','#6fd3ff','#ff9be0','#ff4a5e','#ffa53a'].map(c=>{const m=new THREE.Mesh(new THREE.ShapeGeometry(ag).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:c,depthTest:false,transparent:true}));m.renderOrder=10;scene.add(m);return m});
+  arrows=['#8ee05a','#6fd3ff','#ff9be0','#ff4a5e','#ffa53a'].map(c=>{const m=new THREE.Mesh(new THREE.ShapeGeometry(ag).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.9}));m.renderOrder=1;scene.add(m);return m});
   if(!S.tool&&level()>=5)makeTool();
   makeTrail();
 }
