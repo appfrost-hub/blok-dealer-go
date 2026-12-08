@@ -148,8 +148,14 @@ function buildWorld(m){
   M=m;HALF=m.half;
   const dm=v=>v/10;
   // botsing
+  segAdd(m.roads.filter(r=>r.c));
   for(const e of [...m.bld,...m.church]){
-    const p=e.p.map(dm);e.q=p;const bb=p.bb=bbox(p);
+    const p=e.p.map(dm);
+    for(let pass=0;pass<2;pass++)for(let i=0;i<p.length;i+=2){const L=SEGG.get(Math.floor(p[i]/20)+','+Math.floor(p[i+1]/20));if(!L)continue;
+      for(const sg of L){const dx=sg.x2-sg.x1,dz=sg.z2-sg.z1,t=Math.max(0,Math.min(1,((p[i]-sg.x1)*dx+(p[i+1]-sg.z1)*dz)/(dx*dx+dz*dz))),cx=sg.x1+dx*t,cz=sg.z1+dz*t,vx=p[i]-cx,vz=p[i+1]-cz,d=Math.hypot(vx,vz),need=sg.sw+.3;
+        if(d<need&&d>.05&&need-d<4.5){p[i]=cx+vx/d*need;p[i+1]=cz+vz/d*need}}}
+    for(let i=0;i<p.length;i++)e.p[i]=Math.round(p[i]*10);
+    e.q=p;const bb=p.bb=bbox(p);
     for(let gx=Math.floor(bb[0]/GS);gx<=Math.floor(bb[2]/GS);gx++)for(let gz=Math.floor(bb[1]/GS);gz<=Math.floor(bb[3]/GS);gz++){const k=gx+','+gz;if(!grid.has(k))grid.set(k,[]);grid.get(k).push(p)}
   }
   // wegsegmenten
@@ -168,8 +174,7 @@ function buildWorld(m){
   const ribbon=(list,y,extra,P)=>{for(const r of list){const p=r.p,w=typeof extra==='function'?extra(r.w):(r.w+extra)/2;for(let i=0;i+3<p.length;i+=2){const x1=p[i]/10,z1=p[i+1]/10,x2=p[i+2]/10,z2=p[i+3]/10,len=Math.hypot(x2-x1,z2-z1);if(!len)continue;const ux=(x2-x1)/len,uz=(z2-z1)/len,nx=-uz*w,nz=ux*w,ex=ux*w*.9,ez=uz*w*.9;
     const a=[x1-ex+nx,z1-ez+nz],b=[x2+ex+nx,z2+ez+nz],c=[x2+ex-nx,z2+ez-nz],d=[x1-ex-nx,z1-ez-nz];P.push(a[0],y,a[1],b[0],y,b[1],c[0],y,c[1],a[0],y,a[1],c[0],y,c[1],d[0],y,d[1])}}};
   const cars=m.roads.filter(r=>r.c),feet=m.roads.filter(r=>!r.c);
-  segAdd(cars);
-  const ro=(m,o,nt)=>{m.renderOrder=o;if(nt){m.material.depthTest=false}scene.add(m);return m};
+    const ro=(m,o,nt)=>{m.renderOrder=o;if(nt){m.material.depthTest=false}scene.add(m);return m};
   const stex=canvasTex(128,128,c=>{c.fillStyle='#8a8290';c.fillRect(0,0,128,128);for(let i=0;i<4;i++)for(let j=0;j<4;j++){c.fillStyle=['#827a88','#8e8694','#867e8c'][(i*3+j)%3];c.fillRect(i*32+1,j*32+1,30,30)}});stex.wrapS=stex.wrapT=THREE.RepeatWrapping;
   const uvTop=P=>{const U=[];for(let i=0;i<P.length;i+=3)U.push(P[i]/2.2,P[i+2]/2.2);return U};
   let P1=[];ribbon(cars,CURB,SWE,P1);ro(new THREE.Mesh(geo(P1,null,uvTop(P1)),new THREE.MeshLambertMaterial({map:stex,color:'#b0a8b8',side:THREE.DoubleSide})),-6);
@@ -616,7 +621,8 @@ function enterCar(c){
 }
 function leaveCar(silent){
   const c=P.car;if(!c)return;P.car=null;FX.carDoor();P.g.visible=true;c.speed=0;
-  for(const o of [1.6,-1.6,3.14,0]){const x=c.x+Math.cos(c.a+o)*2.4,z=c.z+Math.sin(c.a+o)*2.4;if(!blocked(x,z,.45)){P.x=x;P.z=z;break}}
+  let ok=false;for(const r of [2.6,3.4,4.5,6])for(const o of [1.57,-1.57,2.4,-2.4,.8,-.8,3.14,0]){if(ok)break;const x=c.x+Math.cos(c.a+o)*r,z=c.z+Math.sin(c.a+o)*r;if(!blocked(x,z,.45)&&!carAt(x,z)){P.x=x;P.z=z;ok=true}}
+  if(!ok){const q=roadSpot(0,25,c);P.x=q.x;P.z=q.z}
   if(!silent)toast('Uitgestapt.');
 }
 function driveCar(dt){
@@ -691,7 +697,7 @@ function update(dt,t){
     const m=Math.min(1,Math.hypot(inp.x,inp.y));P.mv=m>.1;
     const run=sprint&&P.st>0&&P.mv;P.run=run;P.st=Math.max(0,Math.min(100,P.st+(run?-28/(1+.12*S.up.stam):16)*dt));
     const sp=(run?7.6:4.6)*m*(high?high.e.sp:1)*(1+.05*S.up.walk)*dt,ox=P.x,oz=P.z;
-    if(P.mv){const fx=Math.cos(camYaw),fz=Math.sin(camYaw),mx=fx*(-inp.y)-fz*inp.x,mz=fz*(-inp.y)+fx*inp.x;P.a=Math.atan2(mz,mx);const nx=P.x+mx/m*sp,nz=P.z+mz/m*sp;if(!blocked(nx,P.z,.45)&&!carAt(nx,P.z))P.x=nx;if(!blocked(P.x,nz,.45)&&!carAt(P.x,nz))P.z=nz}
+    if(P.mv){const fx=Math.cos(camYaw),fz=Math.sin(camYaw),mx=fx*(-inp.y)-fz*inp.x,mz=fz*(-inp.y)+fx*inp.x;P.a=Math.atan2(mz,mx);const nx=P.x+mx/m*sp,nz=P.z+mz/m*sp;const stk=blocked(P.x,P.z,.45)||carAt(P.x,P.z);if(stk||!blocked(nx,P.z,.45)&&!carAt(nx,P.z))P.x=nx;if(stk||!blocked(P.x,nz,.45)&&!carAt(P.x,nz))P.z=nz}
     const dd=Math.hypot(P.x-ox,P.z-oz);ST('walk',dd);if(S.tut===0){tutN+=dd;if(tutN>12)tutNext(0)}
   }
   P.hp=Math.min(100,P.hp+1.5*dt);
@@ -1051,7 +1057,7 @@ function sndPop(){let el=$('sndPop');if(!el){el=document.createElement('div');el
 
 // ================= stoepen, rijstroken, straatmeubilair
 function stroll(e,gr,sp,dt,edge){walk(e,gr,sp,dt);const r=e.w&&gr.roads[e.w.r],off=r&&r.c?AH(r.w)+(edge?.35:.85):0;
-  const tx=-Math.sin(e.a)*off,tz=Math.cos(e.a)*off;if(e.ox===undefined){e.ox=tx;e.oz=tz}else{const k=Math.min(1,dt*3);e.ox+=(tx-e.ox)*k;e.oz+=(tz-e.oz)*k}}
+  if(!e.sd)e.sd=Math.random()<.5?1:-1;let tx=-Math.sin(e.a)*off*e.sd,tz=Math.cos(e.a)*off*e.sd;if(e.ox!==undefined&&off&&Math.hypot(tx-e.ox,tz-e.oz)>Math.hypot(tx+e.ox,tz+e.oz)){e.sd=-e.sd;tx=-tx;tz=-tz}if(e.ox===undefined){e.ox=tx;e.oz=tz}else{const k=Math.min(1,dt*3);e.ox+=(tx-e.ox)*k;e.oz+=(tz-e.oz)*k}}
 function unOff(e){if(e.ox){e.x+=e.ox;e.z+=e.oz}e.ox=0;e.oz=0}
 function carAt(x,z,r=.45){for(const c of cars){if(c===P.car)continue;const cx=c.rx??c.x,cz=c.rz??c.z;if(Math.abs(cx-x)>4||Math.abs(cz-z)>4)continue;const ca=Math.cos(c.a),sa=Math.sin(c.a),dx=x-cx,dz=z-cz,f=Math.max(-1.35,Math.min(1.35,dx*ca+dz*sa));if(Math.hypot(dx-ca*f,dz-sa*f)<1.05+r)return true}return false}
 const laneOf=c=>{const r=c.w&&CG.roads[c.w.r];return r?r.w/4+.35:1.4};
