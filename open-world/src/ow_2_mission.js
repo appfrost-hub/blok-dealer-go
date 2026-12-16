@@ -24,7 +24,7 @@ function spawnVeh(kind,p,a=0,opt={}){const q=L(p);const mk={car:()=>carMesh(opt.
   const c={x:q.x,z:q.z,rx:q.x,rz:q.z,a,w:null,speed:0,driver:false,ph:0,kind:kind==='dig'?'tractor':kind,state:'parked',park:1e9,g:mk(),...opt};if(kind==='police'){c.police=1}cars.push(c);return c}
 function removeVeh(c){if(!c)return;if(P.car===c)leaveCar(true);scene.remove(c.g);const i=cars.indexOf(c);if(i>=0)cars.splice(i,1);if(c.spot){c.spot.occ=null;c.spot=null}}
 function owEnteredCar(c){const K=vkOf(c);if(K.two){P.g.visible=true}if(c.owned)S.ow.ride=c.kind;MS.onEnter&&MS.onEnter(c);$('owRadio').style.display=K.two?'none':'block'}
-function owCrash(c,sp){const K=vkOf(c);if(K.two&&sp>9){leaveCar(true);hurt(sp>12?14:8);toast(c.kind==='fiets'?'Gevallen! Au, mijn knie.':'Van je brommer gevlogen!',true)}if(c.misV&&MS.vdmg!==undefined){MS.vdmg+=sp}}
+function owCrash(c,sp){const K=vkOf(c);if(K.two&&sp>(c.kind==='fiets'?8:11)){leaveCar(true);hurt(sp>12?14:8);toast(c.kind==='fiets'?'Gevallen! Au, mijn knie.':'Van je brommer gevlogen!',true)}if(c.misV&&MS.vdmg!==undefined){MS.vdmg+=sp}}
 // geparkeerde voertuigen van de speler of van een missie nooit wegtoveren
 function vehOwnedFix(){for(const c of cars)if((c.owned||c.misV)&&c!==P.car){c.driver=false;c.state='parked';c.park=1e9}}
 

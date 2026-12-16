@@ -122,6 +122,22 @@ const FRU=new THREE.Frustum(),FRM=new THREE.Matrix4();let CHT=0;
 function chunkCull(dt){CHT-=dt;if(CHT>0)return;CHT=.15;cam.updateMatrixWorld();FRM.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);FRU.setFromProjectionMatrix(FRM);const far=cam.far,p=cam.position;
   for(const ch of CHUNKS){const s=ch.userData.sph;ch.visible=!!P.in?false:(Math.hypot(s.center.x-p.x,s.center.z-p.z)-s.radius<far&&FRU.intersectsSphere(s))}}
 
+// ---------- rijden op brommer en fiets: zitten, handen aan het stuur, trappen, meeleunen in bochten
+const RIDE={a:0,lean:0,ph:0};
+function rideTick(dt,t){const g=P.g,u=g.userData,c=P.car;
+  if(!(c&&vkOf(c).two)){if(RIDE.on){RIDE.on=0;g.rotation.x=g.rotation.z=0;g.rotation.order='XYZ';RIDE.lean=0;rideReset()}return}
+  if(!RIDE.on){RIDE.on=1;RIDE.a=c.a}
+  let da=((c.a-RIDE.a)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI;RIDE.a=c.a;const sp=Math.abs(c.speed||0),rate=dt>0?da/dt:0;
+  const want=Math.max(-.38,Math.min(.38,rate*sp*.045));RIDE.lean+=(want-RIDE.lean)*Math.min(1,dt*6);
+  const fiets=c.kind==='fiets',seat=.98,back=fiets?-.62:-.3,ry=c.g.rotation.y;
+  const hip=(u.lL?u.lL.position.y:.9)*g.scale.y;
+  g.visible=true;g.position.set(c.g.position.x+Math.sin(ry)*back,fiets?c.g.position.y-.1:c.g.position.y+seat-hip+.06,c.g.position.z+Math.cos(ry)*back);
+  g.rotation.order='YXZ';g.rotation.set(fiets?.32:.05,ry,RIDE.lean);c.g.rotation.z=RIDE.lean*.85;
+  if(u.lL&&u.lR){if(fiets){RIDE.ph+=dt*sp*1.6;const k=Math.sin(RIDE.ph)*.55;u.lL.rotation.x=-1.25+k;u.lR.rotation.x=-1.25-k}else{u.lL.rotation.x=-1.35;u.lR.rotation.x=-1.35}
+    u.lL.rotation.z=-.12;u.lR.rotation.z=.12}
+  if(u.aL&&u.aR){u.aL.rotation.x=-1.15;u.aR.rotation.x=-1.15;u.aL.rotation.z=.18;u.aR.rotation.z=-.18}}
+function rideReset(){const u=P.g.userData;for(const k of ['lL','lR','aL','aR'])if(u[k])u[k].rotation.z=0}
+
 // ---------- koppelingen met de spellus van het basisspel
 let giverKey='',owT2=0,OBJT=0;
 function owIdle(dt,t){padTick();if(!TITLE.on&&ready&&!$('owBox').classList.contains('on')&&!$('owPhone').classList.contains('on'))owSky(dt);else if(TITLE.on)owSky(dt)}
@@ -134,7 +150,7 @@ function owUpdate(dt,t){owTime(dt);padTick();misTick(dt);enemyTick(dt);polTick(d
   if(SEPPE.g)animH(SEPPE.g,t,false)}
 function owUpdateIn(dt,t){owTime(dt);padTick();misTick(dt);tensionTick(dt)}
 function owRender(dt,t){if(!ready)return;dynRes();owSky(dt);chunkCull(dt);markTick(t);misArrow();enemyRender(t);guardRender(t);
-  if(P.car&&vkOf(P.car).two){const c=P.car;P.g.visible=true;P.g.position.set(c.g.position.x,c.g.position.y+.55,c.g.position.z);P.g.rotation.set(0,c.g.rotation.y,0)}
+  rideTick(dt,t);
   if(EV.cur&&EV.cur.g&&!EV.cur.raw&&EV.cur.g.parent)place(EV.cur.g,EV.cur.x,EV.cur.z,EV.cur.a||0),EV.cur.lie&&(EV.cur.g.position.y=.35)}
 function owCaught(kind){if(MS.id){const m=MIS[MS.id];P.hp=100;WANT.on=false;WANT.stars=0;WANT.out=0;polReset();for(const c of cops)if(c.mode==='chase'){c.mode='patrol';c.alert.visible=false}misFail(kind==='dood'?'Je bent neergegaan.':'De politie heeft je opgepakt.');return true}
   polReset();return false}
