@@ -228,3 +228,11 @@ Na elke fase: automatische test (een testspeler loopt het nieuwe stuk door) en e
 - Alle personen, bedrijven en merken zijn verzonnen. De straten en gebouwen van Geel zijn echt (OpenStreetMap).
 - Bestaande namen in het spel (bijvoorbeeld kebabzaak Al Medina) kijk ik na. Bestaat er in Geel een echte zaak met die naam, dan stel ik je een andere naam voor.
 - Bronnenlijst: zie `README.md` (wordt per fase aangevuld met naam, maker, licentie en link).
+
+---
+
+## 6. Status (web, fase 1 t/m 5)
+- Klaar en getest (automatische testspeler): hoofdmenu, 3 bewaarplekken, instellingen, pauzemenu, proloog + 16 hoofdmissies, keuzes, 3 eindes met epiloog en aftiteling, daarna vrij spelen; 12 zijmissies + frituurkoerier; 11 minigames; 7 klokslagen; 3 geheime plekken; verzamelobjecten; gebeurtenissen; politie tot 5 sterren; telefoon; radio; kleren, voertuigen, panden; controller.
+- Snelheid op gsm: automatische beeldkwaliteit (resolutie past zich aan), minder mensen/auto's op gsm, geen randverzachting op gsm, bomen/lampen/gebouwen in vakken: alleen wat in beeld is wordt getekend (ongeveer 8 keer minder driehoekjes).
+- Niet getest op een echte gsm of met een echte spelcontroller (alleen in een nagebootste browser). Missies zijn getest met een testspeler die naar de doelen springt, niet met een mens die rijdt of vecht: moeilijkheid kan nog bijgesteld worden.
+- Fase 6 (Unreal Engine 5) volgt later.

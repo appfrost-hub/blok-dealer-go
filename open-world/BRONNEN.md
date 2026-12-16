@@ -1,0 +1,26 @@
+# Bronnen en licenties: Blok Dealer Go, De Zilveren Klok
+
+Alles in deze versie is eigen werk of heeft een vrije licentie. Er zit niets uit GTA of andere commerciële spellen in: geen personages, missies, muziek, logo's of modellen.
+
+## Eigen werk (gemaakt voor dit spel)
+- Code, verhaal, personages, missies en dialogen (`open-world/src/*.js`, `ONTWERP.md`).
+- 3D-modellen: alle gebouwen, auto's, brommers, fietsen, tractoren, mensen, kermis en bos worden in de code opgebouwd uit eenvoudige vormen (three.js). Er worden geen modelbestanden van buitenaf geladen.
+- Geluidseffecten, achtervolgingsmuziek en jingles: live opgewekt met WebAudio (oscillatoren en ruis).
+- Stemmen: de spraakfunctie van het toestel zelf (speechSynthesis). Er worden geen opgenomen stemmen gebruikt.
+- Radioreclames, Geelgram-berichten en merknamen (Kempenrijk Vastgoed, Frituur Moeke, Kleerkast Kempen, Radio Kempenwolk, Zandweg FM, Brouwerij De Zwarte Wilg, Garage De Natte Spons...): zijn allemaal verzonnen.
+
+## Fictie
+Alle personages, bedrijven en gebeurtenissen zijn verzonnen. De legende van de Zilveren Klok is verzonnen. Echte namen van winkels uit de kaartgegevens worden niet getoond in het spel.
+
+## Kaart
+- Straten, gebouwen, water en groen van Geel: © OpenStreetMap-bijdragers, Open Database License (ODbL), https://www.openstreetmap.org/copyright. Omgezet met een eigen script naar `geel3d.json`.
+
+## Muziek (gedeeld met het originele spel, map `audio/`)
+- Kevin MacLeod (incompetech.com): "Ibn Al-Noor", "Desert City", "Montego", "Maccary Bay", "Lewis and Dekalb", "Vicious". Licentie: Creative Commons Naamsvermelding 4.0 (https://creativecommons.org/licenses/by/4.0/).
+
+## Geluiden (gedeeld met het originele spel, map `audio/`)
+- OpenGameArt.org, CC0 (publiek domein): "Park ambiences" (Thimras), "Fantozzi's footsteps" (Fantozzi), "Crowd shouting/speaking ambience" (StarNinjas), "Amb outside 1", "High traffic road sounds".
+
+## Software en lettertypes
+- three.js r149, MIT-licentie.
+- Lettertypes Press Start 2P, VT323, Bungee en Rubik (Google Fonts), SIL Open Font License 1.1.
