@@ -26,3 +26,8 @@ Alle personages, bedrijven en gebeurtenissen zijn verzonnen. De legende van de Z
 ## Software en lettertypes
 - three.js r149, MIT-licentie.
 - Lettertypes Press Start 2P, VT323, Bungee en Rubik (Google Fonts), SIL Open Font License 1.1.
+
+## Unreal-versie (unreal/)
+- Kaart: OpenStreetMap-bijdragers (ODbL), zelfde gegevens als de webgame.
+- 3D-vormen: standaardvormen van Unreal Engine (/Engine/BasicShapes). Optioneel de Third Person-mannequin van Epic (Unreal-licentie).
+- Alle code eigen werk.
