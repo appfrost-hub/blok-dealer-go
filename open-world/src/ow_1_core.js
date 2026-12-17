@@ -5,7 +5,7 @@ function withSeed(seed,fn){const o=Math.random;Math.random=rng32(seed);try{retur
 function owDef(){return{v:1,day:1,hour:16.5,wx:'clear',wxT:3,done:{},f:{},pos:null,cloth:{},owned:{},vup:{},props:{},col:{fv:{},gr:{},bv:{}},clues:{},msgs:[],gram:[],wijk:{},kassa:0,payDay:1,bench:0,ending:null,best:{},hint:0,ride:'brommer',started:false,playT:0,news:0}}
 function owState(){if(!S.ow||typeof S.ow!=='object')S.ow=owDef();const d=owDef();for(const k in d)if(S.ow[k]===undefined)S.ow[k]=d[k];return S.ow}
 function owBeforeSave(){const o=owState();if(ready&&!P.in&&!P.car&&!MS.id)o.pos=[Math.round(P.x*10)/10,Math.round(P.z*10)/10]}
-const OWS={q:'auto',sub:1,vox:1,wx:1,spd:1,shake:1,vd:1.5};try{Object.assign(OWS,JSON.parse(localStorage.getItem('geelow_set')||'{}'))}catch(e){}
+const OWS={q:'auto',sub:1,vox:1,wx:1,spd:1,shake:1,vd:1.5,csens:1,cinv:0,crec:1};try{Object.assign(OWS,JSON.parse(localStorage.getItem('geelow_set')||'{}'))}catch(e){}
 function owSetSave(){try{localStorage.setItem('geelow_set',JSON.stringify(OWS))}catch(e){}owQuality()}
 const MOB=(matchMedia&&matchMedia('(pointer:coarse)').matches)||/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
 const DYN={pr:1,max:1,min:.55,acc:0,n:0,fast:0,t0:performance.now()};

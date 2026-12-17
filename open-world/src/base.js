@@ -1422,8 +1422,8 @@ function camUpdate(dt,t){
   camG+=(gy(P.x,P.z)-camG)*Math.min(1,dt*6);
   const car=P.car,head=car?(car.speed<-.5?car.a:car.a):P.a;let d=((head-camYaw)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI;
   let rate=car?(Math.abs(car.speed)>1?2.6:.6):(P.mv?3.2:.35);
-  camYaw+=d*Math.min(1,rate*dt);
-  const want=car?16:P.in?6.2:13,h=car?7.6:P.in?6.4:7,fx=Math.cos(camYaw),fz=Math.sin(camYaw);
+  camYaw+=d*Math.min(1,rate*dt*owCamFollow(dt));
+  const want=car?16:P.in?6.2:13,h=(car?7.6:P.in?6.4:7)+owCamPitch(),fx=Math.cos(camYaw),fz=Math.sin(camYaw);
   const bt=camBlock(P.x,P.z,P.x-fx*want,P.z-fz*want,h),D=Math.max(car?8:6.5,want*bt-.4);
   camD+=(D-camD)*Math.min(1,dt*(D<camD?16:2.2));
   const k=camD/want,y=h+(1-k)*2.5+camG;camH+=(y-camH)*Math.min(1,dt*8);

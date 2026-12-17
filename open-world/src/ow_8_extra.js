@@ -70,6 +70,7 @@ function padBack(m){if(m.id==='owPhone'){const b=[...m.c.querySelectorAll('butto
 // knoppen (standaard-indeling): 0 ✕/A, 1 ○/B, 2 □/X, 3 △/Y, 4 L1/LB, 5 R1/RB, 6 L2/LT, 7 R2/RT, 8 Share/View, 9 Options/Menu, 10 L3, 11 R3, 12-15 pijltjes
 let L3RUN=false;
 function padTick2(gp,b,pr){const m=padMenu();
+  if(WW.open){wwPad(b,pr);return true}
   if(m){if(m.L.length<=2&&(b(12)||b(13))){const sc=padScroller(m.c);if(sc)sc.scrollTop+=(b(13)?1:-1)*14}
     if(pr(12))padMove(m,0,-1);if(pr(13))padMove(m,0,1);if(pr(14))padMove(m,-1,0);if(pr(15))padMove(m,1,0);
     if(pr(0)){if(m.id==='owDlg'&&DLG&&!DLG.choice)dlgNext();else if(PADN.el&&m.L.includes(PADN.el))PADN.el.click();else if(m.L[0])padFocus(m.L[0])}
@@ -81,8 +82,37 @@ function padTick2(gp,b,pr){const m=padMenu();
   sprint=P.car?(b(5)||b(1)):(b(1)||b(5)||L3RUN);
   if(P.car){DR.on=b(0)}else if(pr(0))act();if(pr(3))act();
   if(pr(2)||(!P.car&&pr(7))){fireHeld=true;fire()}if(!b(2)&&!(!P.car&&b(7)))fireHeld=false;
-  if(pr(4))cycleW();if(pr(12))phoneOpen();if(pr(14)||pr(8))bigOpen();if(pr(15)&&(P.car||owEar()))$('owRadio').click();
+  if(pr(4))wwOpen(true);if(pr(12))phoneOpen();if(pr(14)||pr(8))bigOpen();if(pr(15)&&(P.car||owEar()))$('owRadio').click();
   if(pr(13)){const g=owGad();if(g.watch){GADT=0;toast('⌚ '+hhmm(S.ow.hour)+' · '+DAYN[owDow()])}else toast(hhmm(S.ow.hour))}
-  const rx=gp.axes[2]||0;if(Math.abs(rx)>.2)camYaw+=rx*.05;
+  owCamPad(gp);
   return true}
 {const st=document.createElement('style');st.textContent='.padf{outline:4px solid #2ee6ff!important;outline-offset:2px}';document.head.appendChild(st)}
+
+// ---------- camera met de rechterstick: dode zone, zachte curve, afvlakken, instelbaar
+const CAMC={sx:0,sy:0,manual:1e9,pitch:0,t:performance.now(),used:false};
+function owCamPad(gp){const nw=performance.now(),dt=Math.min(.1,(nw-CAMC.t)/1000);CAMC.t=nw;
+  const dz=.16,cv=v=>{const a=Math.abs(v);return a<dz?0:Math.sign(v)*Math.pow((a-dz)/(1-dz),1.7)};
+  let rx=cv(gp.axes[2]||0),ry=cv(gp.axes[3]||0);const inv=+OWS.cinv||0;if(inv&1)rx=-rx;if(inv&2)ry=-ry;
+  const k=Math.min(1,dt*14);CAMC.sx+=(rx-CAMC.sx)*k;CAMC.sy+=(ry-CAMC.sy)*k;const sens=+OWS.csens||1;
+  if(Math.abs(CAMC.sx)>.01||Math.abs(CAMC.sy)>.01){camYaw+=CAMC.sx*2.4*sens*dt;CAMC.pitch=Math.max(-3,Math.min(6,CAMC.pitch+CAMC.sy*7*sens*dt));CAMC.manual=0;CAMC.used=true}}
+// hoe sterk de camera vanzelf achter je draait (0 = even niet, net zelf gedraaid)
+function owCamFollow(dt){CAMC.manual+=dt;const rec=OWS.crec===undefined?1:+OWS.crec;
+  if(rec===0&&CAMC.used&&!P.car)return 0;const d=rec||1;
+  if(CAMC.manual<d)return 0;if(CAMC.manual>d)CAMC.pitch*=Math.pow(.4,dt);return Math.min(1,(CAMC.manual-d)*1.5)}
+function owCamPitch(){return P.in?0:CAMC.pitch}
+
+// ---------- wapenwiel: L1 (of tik op het wapen), kies met de pijltjes, loslaten of ✕ = kiezen
+const WW={open:false,i:0,t:0,list:[]};
+function wwList(){return ['',...Object.keys(S.weapons)]}
+function wwDraw(){let el=$('owWW');if(!el){el=document.createElement('div');el.id='owWW';el.style.cssText='position:fixed;z-index:6;left:max(10px,env(safe-area-inset-left));top:calc(max(8px,env(safe-area-inset-top)) + 70px);background:#141019;border:4px solid #000;box-shadow:0 0 0 3px #ffcf3f;padding:8px;min-width:200px;font:18px var(--vt);color:#f4eefa';document.body.appendChild(el)}
+  el.innerHTML=`<div style="font:9px var(--px);color:#ffcf3f;margin-bottom:6px">WAPENS · ↑↓ kiezen</div>`+WW.list.map((k,i)=>{const w=k&&wstat(k);return `<div data-ww="${i}" style="padding:6px 8px;margin:3px 0;cursor:pointer;border:2px solid ${i===WW.i?'#2ee6ff':'#3d3050'};background:${i===WW.i?'#2a2238':'transparent'}">${k?esc(w.n)+` <span style="color:#ffcf3f">· ${S.weapons[k]} kogels</span>`:'👊 Vuisten'}${k===S.wcur?' ✓':''}</div>`}).join('');
+  el.querySelectorAll('[data-ww]').forEach(d=>d.onclick=()=>{WW.i=+d.dataset.ww;wwPick()});el.style.display='block'}
+function wwOpen(pad){if(busy&&!WW.open)return;WW.list=wwList();WW.i=Math.max(0,WW.list.indexOf(S.wcur||''));WW.open=true;WW.t=performance.now();WW.pad=pad;wwDraw()}
+function wwClose(){WW.open=false;const el=$('owWW');if(el)el.style.display='none'}
+function wwPick(){const k=WW.list[WW.i];S.wcur=k||'';save();wpnUi();toast(k?wstat(k).n:'Vuisten');wwClose()}
+function wwPad(b,pr){const n=WW.list.length;if(pr(12)||pr(14)){WW.i=(WW.i-1+n)%n;wwDraw()}if(pr(13)||pr(15)){WW.i=(WW.i+1)%n;wwDraw()}
+  if(pr(0)){wwPick();return}if(pr(1)){wwClose();return}
+  // L1 ingedrukt houden en loslaten = kiezen; kort tikken laat het vakje open
+  if(!b(4)&&performance.now()-WW.t>350&&WW.held){wwPick();return}if(b(4)&&performance.now()-WW.t>350)WW.held=true;if(!b(4)&&performance.now()-WW.t<=350)WW.held=false}
+{const w=$('wpn');if(w)w.addEventListener('click',()=>{if(WW.open)wwClose();else wwOpen(false)})}
+addEventListener('keydown',e=>{if(e.key==='Tab'&&!busy){e.preventDefault();if(WW.open)wwPick();else wwOpen(false)}else if(WW.open&&(e.key==='ArrowUp'||e.key==='ArrowDown')){const n=WW.list.length;WW.i=(WW.i+(e.key==='ArrowUp'?-1:1)+n)%n;wwDraw();e.preventDefault()}else if(WW.open&&e.key==='Escape')wwClose()});

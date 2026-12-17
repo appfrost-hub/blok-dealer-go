@@ -1422,8 +1422,8 @@ function camUpdate(dt,t){
   camG+=(gy(P.x,P.z)-camG)*Math.min(1,dt*6);
   const car=P.car,head=car?(car.speed<-.5?car.a:car.a):P.a;let d=((head-camYaw)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI;
   let rate=car?(Math.abs(car.speed)>1?2.6:.6):(P.mv?3.2:.35);
-  camYaw+=d*Math.min(1,rate*dt);
-  const want=car?16:P.in?6.2:13,h=car?7.6:P.in?6.4:7,fx=Math.cos(camYaw),fz=Math.sin(camYaw);
+  camYaw+=d*Math.min(1,rate*dt*owCamFollow(dt));
+  const want=car?16:P.in?6.2:13,h=(car?7.6:P.in?6.4:7)+owCamPitch(),fx=Math.cos(camYaw),fz=Math.sin(camYaw);
   const bt=camBlock(P.x,P.z,P.x-fx*want,P.z-fz*want,h),D=Math.max(car?8:6.5,want*bt-.4);
   camD+=(D-camD)*Math.min(1,dt*(D<camD?16:2.2));
   const k=camD/want,y=h+(1-k)*2.5+camG;camH+=(y-camH)*Math.min(1,dt*8);
@@ -1534,7 +1534,7 @@ function withSeed(seed,fn){const o=Math.random;Math.random=rng32(seed);try{retur
 function owDef(){return{v:1,day:1,hour:16.5,wx:'clear',wxT:3,done:{},f:{},pos:null,cloth:{},owned:{},vup:{},props:{},col:{fv:{},gr:{},bv:{}},clues:{},msgs:[],gram:[],wijk:{},kassa:0,payDay:1,bench:0,ending:null,best:{},hint:0,ride:'brommer',started:false,playT:0,news:0}}
 function owState(){if(!S.ow||typeof S.ow!=='object')S.ow=owDef();const d=owDef();for(const k in d)if(S.ow[k]===undefined)S.ow[k]=d[k];return S.ow}
 function owBeforeSave(){const o=owState();if(ready&&!P.in&&!P.car&&!MS.id)o.pos=[Math.round(P.x*10)/10,Math.round(P.z*10)/10]}
-const OWS={q:'auto',sub:1,vox:1,wx:1,spd:1,shake:1,vd:1.5};try{Object.assign(OWS,JSON.parse(localStorage.getItem('geelow_set')||'{}'))}catch(e){}
+const OWS={q:'auto',sub:1,vox:1,wx:1,spd:1,shake:1,vd:1.5,csens:1,cinv:0,crec:1};try{Object.assign(OWS,JSON.parse(localStorage.getItem('geelow_set')||'{}'))}catch(e){}
 function owSetSave(){try{localStorage.setItem('geelow_set',JSON.stringify(OWS))}catch(e){}owQuality()}
 const MOB=(matchMedia&&matchMedia('(pointer:coarse)').matches)||/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
 const DYN={pr:1,max:1,min:.55,acc:0,n:0,fast:0,t0:performance.now()};
@@ -2083,12 +2083,12 @@ function titleGo(nw){TITLE.on=false;$('owTitle').classList.remove('on');document
   if(nw){S.ow=owDef();S.tut=99;S.coins=20;const q=freeNear(LOC.stationsplein.x,LOC.stationsplein.z,1);P.x=q.x;P.z=q.z}else if(S.ow.pos){const q=freeNear(S.ow.pos[0],S.ow.pos[1]);P.x=q.x;P.z=q.z}
   scene.remove(P.g);P.g=hero();silhouette(P.g);if(P.car)leaveCar(true);owWorldSync();resume();hud();wpnUi();tutUi();camYaw=P.a||camYaw;
   if(nw)setTimeout(()=>misStart('m0'),400);else{toast('Welkom terug in Geel. Dag '+S.ow.day+'.');if(S.ow.ride&&S.ow.owned[S.ow.ride])setTimeout(()=>{if(!MS.id)callVehicle(S.ow.ride)},800)}save()}
-function helpBox(back){const el=$('owTitle').classList.contains('on')?null:1;const html=`<h2>HOE SPEEL JE?</h2><p><b>Lopen:</b> joystick links, of WASD/ZQSD. <b>Sprinten:</b> Shift of de sprintknop.</p><p><b>Actie (A):</b> praten, instappen, deuren, missies starten. Toets E of Enter.</p><p><b>Schieten/slaan:</b> spatie of F. Zonder wapen sla je met je vuisten. <b>Wapen wisselen:</b> R.</p><p><b>Telefoon:</b> T of de 📱-knop: berichten, Geelgram, missies, voertuig oproepen, taxi. <b>Kaart:</b> M of tik op de minikaart. <b>Radio:</b> G in een auto. <b>Pauze:</b> Esc, P of ☰.</p><p><b>Controller (PS / Xbox):</b> linkerstick = lopen/sturen, rechterstick = camera. ✕/A = actie, △/Y = in- en uitstappen, □/X of R2/RT = schieten, ○/B ingedrukt houden of L3 klikken = sprinten. In een voertuig: R2/RT gas, L2/LT rem, R1/RB of ○/B turbo, ✕/A ingedrukt houden = driften (spatie op het toetsenbord, DRIFT-knop op de gsm). Een lange drift (3 s of meer) geeft 1 respect. L1/LB = wapen wisselen. Pijltjes: ↑ telefoon, ← kaart, → radio, ↓ klok. Options/Menu = pauze, Share/View = kaart. In menu's en de telefoon: pijltjes kiezen, ✕/A bevestigen, ○/B terug.</p><p><b>Verhaal:</b> gele zuilen met een ster = hoofdmissie, groene met Z = zijmissie. Opslaan doe je in Frituur Moeke of via de telefoon. <b>Cheats:</b> in het pauzemenu.</p><p><b>Politie:</b> 1 ster = deal gezien; uit de cirkels blijven en 3 minuten wachten. Bij 2+ sterren zoekt de politie je: verdwijn uit het zicht, verander van kleren of ga binnen.</p><div class="col"><button class="btn" id="hbX">Terug</button></div>`;
+function helpBox(back){const el=$('owTitle').classList.contains('on')?null:1;const html=`<h2>HOE SPEEL JE?</h2><p><b>Lopen:</b> joystick links, of WASD/ZQSD. <b>Sprinten:</b> Shift of de sprintknop.</p><p><b>Actie (A):</b> praten, instappen, deuren, missies starten. Toets E of Enter.</p><p><b>Schieten/slaan:</b> spatie of F. Zonder wapen sla je met je vuisten. <b>Wapen wisselen:</b> R.</p><p><b>Telefoon:</b> T of de 📱-knop: berichten, Geelgram, missies, voertuig oproepen, taxi. <b>Kaart:</b> M of tik op de minikaart. <b>Radio:</b> G in een auto. <b>Pauze:</b> Esc, P of ☰.</p><p><b>Controller (PS / Xbox):</b> linkerstick = lopen/sturen, rechterstick = camera. ✕/A = actie, △/Y = in- en uitstappen, □/X of R2/RT = schieten, ○/B ingedrukt houden of L3 klikken = sprinten. In een voertuig: R2/RT gas, L2/LT rem, R1/RB of ○/B turbo, ✕/A ingedrukt houden = driften (spatie op het toetsenbord, DRIFT-knop op de gsm). Een lange drift (3 s of meer) geeft 1 respect. L1/LB = wapenwiel (pijltjes kiezen, loslaten of ✕/A = nemen; op toetsenbord Tab, op de gsm tik op je wapen). Pijltjes: ↑ telefoon, ← kaart, → radio, ↓ klok. Options/Menu = pauze, Share/View = kaart. In menu's en de telefoon: pijltjes kiezen, ✕/A bevestigen, ○/B terug.</p><p><b>Verhaal:</b> gele zuilen met een ster = hoofdmissie, groene met Z = zijmissie. Opslaan doe je in Frituur Moeke of via de telefoon. <b>Cheats:</b> in het pauzemenu.</p><p><b>Politie:</b> 1 ster = deal gezien; uit de cirkels blijven en 3 minuten wachten. Bij 2+ sterren zoekt de politie je: verdwijn uit het zicht, verander van kleren of ga binnen.</p><div class="col"><button class="btn" id="hbX">Terug</button></div>`;
   if($('owTitle').classList.contains('on')){$('owTitle').innerHTML=`<div class="bx" style="background:#1f1829;border:4px solid #3d3050;padding:14px;max-height:84dvh;overflow:auto;width:min(520px,100%)">${html}</div><div></div>`;$('hbX').onclick=back}else{owBox(html);$('hbX').onclick=()=>{owBoxClose();back&&back()}}}
 function settingsBox(back){const inT=$('owTitle').classList.contains('on');const sel=(id,v,opts)=>`<select id="${id}">${opts.map(([k,n])=>`<option value="${k}" ${String(v)===String(k)?'selected':''}>${n}</option>`).join('')}</select>`;
-  const html=`<h2>INSTELLINGEN</h2><p>Beeldkwaliteit ${sel('seQ',OWS.q,[['low','Laag (snel)'],['mid','Normaal'],['high','Hoog']])}</p><p>Stemmen ${sel('seV',OWS.vox,[[1,'Aan'],[0,'Uit']])}</p><p>Weer ${sel('seW',OWS.wx,[[1,'Wisselend'],[0,'Altijd droog']])}</p><p>Zichtafstand ${sel('seZ',OWS.vd,[[1,'Kort (snelst)'],[1.5,'Normaal'],[2,'Ver'],[2.6,'Heel ver (zware gsm nodig)']])}</p><p>Dagsnelheid ${sel('seD',OWS.spd,[[.5,'Traag (dag = 96 min)'],[1,'Normaal (dag = 48 min)'],[2,'Snel (dag = 24 min)']])}</p><p class="muted">Muziek en geluid regel je met de balk onderaan het scherm.</p><div class="col"><button class="btn" id="seOk">Klaar</button><button class="btn ghost red" id="seDel">Alle bewaarplekken wissen</button></div>`;
+  const html=`<h2>INSTELLINGEN</h2><p>Beeldkwaliteit ${sel('seQ',OWS.q,[['low','Laag (snel)'],['mid','Normaal'],['high','Hoog']])}</p><p>Stemmen ${sel('seV',OWS.vox,[[1,'Aan'],[0,'Uit']])}</p><p>Weer ${sel('seW',OWS.wx,[[1,'Wisselend'],[0,'Altijd droog']])}</p><p>Zichtafstand ${sel('seZ',OWS.vd,[[1,'Kort (snelst)'],[1.5,'Normaal'],[2,'Ver'],[2.6,'Heel ver (zware gsm nodig)']])}</p><p>Camera-gevoeligheid (controller) ${sel('seCS',OWS.csens,[[.5,'Heel traag'],[.75,'Traag'],[1,'Normaal'],[1.4,'Snel'],[2,'Heel snel']])}</p><p>Camera omkeren ${sel('seCI',OWS.cinv,[[0,'Nee'],[1,'Links-rechts'],[2,'Op-neer'],[3,'Beide']])}</p><p>Camera draait terug achter je ${sel('seCR',OWS.crec,[[1,'Na 1 seconde'],[2,'Na 2 seconden'],[4,'Na 4 seconden'],[0,'Nooit (te voet)']])}</p><p>Dagsnelheid ${sel('seD',OWS.spd,[[.5,'Traag (dag = 96 min)'],[1,'Normaal (dag = 48 min)'],[2,'Snel (dag = 24 min)']])}</p><p class="muted">Muziek en geluid regel je met de balk onderaan het scherm.</p><div class="col"><button class="btn" id="seOk">Klaar</button><button class="btn ghost red" id="seDel">Alle bewaarplekken wissen</button></div>`;
   if(inT){$('owTitle').innerHTML=`<div class="bx" style="background:#1f1829;border:4px solid #3d3050;padding:14px;width:min(460px,100%)">${html}</div><div></div>`}else owBox(html);
-  const done=()=>{OWS.q=$('seQ').value;OWS.vox=+$('seV').value;OWS.wx=+$('seW').value;OWS.spd=+$('seD').value;OWS.vd=+$('seZ').value;owSetSave();if(!inT)owBoxClose();back&&back()};$('seOk').onclick=done;
+  const done=()=>{OWS.q=$('seQ').value;OWS.vox=+$('seV').value;OWS.wx=+$('seW').value;OWS.spd=+$('seD').value;OWS.vd=+$('seZ').value;OWS.csens=+$('seCS').value;OWS.cinv=+$('seCI').value;OWS.crec=+$('seCR').value;owSetSave();if(!inT)owBoxClose();back&&back()};$('seOk').onclick=done;
   $('seDel').onclick=()=>{if(!confirm('Echt alle drie de bewaarplekken wissen?'))return;for(const n of [1,2,3])try{localStorage.removeItem('geelow_s'+n)}catch(e){}toast('Gewist.');location.reload()}}
 // ---------- pauzemenu
 function pauseMenu(){if(TITLE.on||$('owCred').classList.contains('on'))return;if($('owBox').classList.contains('on')||$('owGame').classList.contains('on')||DLG)return;pause();const m=MS.id&&MIS[MS.id];
@@ -2677,6 +2677,7 @@ function padBack(m){if(m.id==='owPhone'){const b=[...m.c.querySelectorAll('butto
 // knoppen (standaard-indeling): 0 ✕/A, 1 ○/B, 2 □/X, 3 △/Y, 4 L1/LB, 5 R1/RB, 6 L2/LT, 7 R2/RT, 8 Share/View, 9 Options/Menu, 10 L3, 11 R3, 12-15 pijltjes
 let L3RUN=false;
 function padTick2(gp,b,pr){const m=padMenu();
+  if(WW.open){wwPad(b,pr);return true}
   if(m){if(m.L.length<=2&&(b(12)||b(13))){const sc=padScroller(m.c);if(sc)sc.scrollTop+=(b(13)?1:-1)*14}
     if(pr(12))padMove(m,0,-1);if(pr(13))padMove(m,0,1);if(pr(14))padMove(m,-1,0);if(pr(15))padMove(m,1,0);
     if(pr(0)){if(m.id==='owDlg'&&DLG&&!DLG.choice)dlgNext();else if(PADN.el&&m.L.includes(PADN.el))PADN.el.click();else if(m.L[0])padFocus(m.L[0])}
@@ -2688,11 +2689,40 @@ function padTick2(gp,b,pr){const m=padMenu();
   sprint=P.car?(b(5)||b(1)):(b(1)||b(5)||L3RUN);
   if(P.car){DR.on=b(0)}else if(pr(0))act();if(pr(3))act();
   if(pr(2)||(!P.car&&pr(7))){fireHeld=true;fire()}if(!b(2)&&!(!P.car&&b(7)))fireHeld=false;
-  if(pr(4))cycleW();if(pr(12))phoneOpen();if(pr(14)||pr(8))bigOpen();if(pr(15)&&(P.car||owEar()))$('owRadio').click();
+  if(pr(4))wwOpen(true);if(pr(12))phoneOpen();if(pr(14)||pr(8))bigOpen();if(pr(15)&&(P.car||owEar()))$('owRadio').click();
   if(pr(13)){const g=owGad();if(g.watch){GADT=0;toast('⌚ '+hhmm(S.ow.hour)+' · '+DAYN[owDow()])}else toast(hhmm(S.ow.hour))}
-  const rx=gp.axes[2]||0;if(Math.abs(rx)>.2)camYaw+=rx*.05;
+  owCamPad(gp);
   return true}
 {const st=document.createElement('style');st.textContent='.padf{outline:4px solid #2ee6ff!important;outline-offset:2px}';document.head.appendChild(st)}
+
+// ---------- camera met de rechterstick: dode zone, zachte curve, afvlakken, instelbaar
+const CAMC={sx:0,sy:0,manual:1e9,pitch:0,t:performance.now(),used:false};
+function owCamPad(gp){const nw=performance.now(),dt=Math.min(.1,(nw-CAMC.t)/1000);CAMC.t=nw;
+  const dz=.16,cv=v=>{const a=Math.abs(v);return a<dz?0:Math.sign(v)*Math.pow((a-dz)/(1-dz),1.7)};
+  let rx=cv(gp.axes[2]||0),ry=cv(gp.axes[3]||0);const inv=+OWS.cinv||0;if(inv&1)rx=-rx;if(inv&2)ry=-ry;
+  const k=Math.min(1,dt*14);CAMC.sx+=(rx-CAMC.sx)*k;CAMC.sy+=(ry-CAMC.sy)*k;const sens=+OWS.csens||1;
+  if(Math.abs(CAMC.sx)>.01||Math.abs(CAMC.sy)>.01){camYaw+=CAMC.sx*2.4*sens*dt;CAMC.pitch=Math.max(-3,Math.min(6,CAMC.pitch+CAMC.sy*7*sens*dt));CAMC.manual=0;CAMC.used=true}}
+// hoe sterk de camera vanzelf achter je draait (0 = even niet, net zelf gedraaid)
+function owCamFollow(dt){CAMC.manual+=dt;const rec=OWS.crec===undefined?1:+OWS.crec;
+  if(rec===0&&CAMC.used&&!P.car)return 0;const d=rec||1;
+  if(CAMC.manual<d)return 0;if(CAMC.manual>d)CAMC.pitch*=Math.pow(.4,dt);return Math.min(1,(CAMC.manual-d)*1.5)}
+function owCamPitch(){return P.in?0:CAMC.pitch}
+
+// ---------- wapenwiel: L1 (of tik op het wapen), kies met de pijltjes, loslaten of ✕ = kiezen
+const WW={open:false,i:0,t:0,list:[]};
+function wwList(){return ['',...Object.keys(S.weapons)]}
+function wwDraw(){let el=$('owWW');if(!el){el=document.createElement('div');el.id='owWW';el.style.cssText='position:fixed;z-index:6;left:max(10px,env(safe-area-inset-left));top:calc(max(8px,env(safe-area-inset-top)) + 70px);background:#141019;border:4px solid #000;box-shadow:0 0 0 3px #ffcf3f;padding:8px;min-width:200px;font:18px var(--vt);color:#f4eefa';document.body.appendChild(el)}
+  el.innerHTML=`<div style="font:9px var(--px);color:#ffcf3f;margin-bottom:6px">WAPENS · ↑↓ kiezen</div>`+WW.list.map((k,i)=>{const w=k&&wstat(k);return `<div data-ww="${i}" style="padding:6px 8px;margin:3px 0;cursor:pointer;border:2px solid ${i===WW.i?'#2ee6ff':'#3d3050'};background:${i===WW.i?'#2a2238':'transparent'}">${k?esc(w.n)+` <span style="color:#ffcf3f">· ${S.weapons[k]} kogels</span>`:'👊 Vuisten'}${k===S.wcur?' ✓':''}</div>`}).join('');
+  el.querySelectorAll('[data-ww]').forEach(d=>d.onclick=()=>{WW.i=+d.dataset.ww;wwPick()});el.style.display='block'}
+function wwOpen(pad){if(busy&&!WW.open)return;WW.list=wwList();WW.i=Math.max(0,WW.list.indexOf(S.wcur||''));WW.open=true;WW.t=performance.now();WW.pad=pad;wwDraw()}
+function wwClose(){WW.open=false;const el=$('owWW');if(el)el.style.display='none'}
+function wwPick(){const k=WW.list[WW.i];S.wcur=k||'';save();wpnUi();toast(k?wstat(k).n:'Vuisten');wwClose()}
+function wwPad(b,pr){const n=WW.list.length;if(pr(12)||pr(14)){WW.i=(WW.i-1+n)%n;wwDraw()}if(pr(13)||pr(15)){WW.i=(WW.i+1)%n;wwDraw()}
+  if(pr(0)){wwPick();return}if(pr(1)){wwClose();return}
+  // L1 ingedrukt houden en loslaten = kiezen; kort tikken laat het vakje open
+  if(!b(4)&&performance.now()-WW.t>350&&WW.held){wwPick();return}if(b(4)&&performance.now()-WW.t>350)WW.held=true;if(!b(4)&&performance.now()-WW.t<=350)WW.held=false}
+{const w=$('wpn');if(w)w.addEventListener('click',()=>{if(WW.open)wwClose();else wwOpen(false)})}
+addEventListener('keydown',e=>{if(e.key==='Tab'&&!busy){e.preventDefault();if(WW.open)wwPick();else wwOpen(false)}else if(WW.open&&(e.key==='ArrowUp'||e.key==='ArrowDown')){const n=WW.list.length;WW.i=(WW.i+(e.key==='ArrowUp'?-1:1)+n)%n;wwDraw();e.preventDefault()}else if(WW.open&&e.key==='Escape')wwClose()});
 
 // ================= OPEN WERELD: rijden en driften met punten
 // Sturen: de auto heeft een richting (c.a) en een rijrichting (c.va). Gewoon rijden = veel grip (strak door de bocht).
@@ -2802,7 +2832,10 @@ async function bmLoad(){if(BM.loaded)return BM.loaded;BM.loaded=(async()=>{
 function bmAudio(){if(BM.a)return BM.a;const a=BM.a=new Audio();a.preload='auto';
   a.addEventListener('ended',()=>bmNext());a.addEventListener('error',()=>{if(!BM.want)return;if(++BM.fails<8)setTimeout(bmNext,300);else{BM.want=false;toast('Bassment: geen nummer kon spelen. Probeer later opnieuw.',true)}});
   a.addEventListener('playing',()=>{BM.fails=0;bmBar()});return a}
-function bmPick(){const L=BM.list;if(!L.length)return -1;for(let k=0;k<20;k++){const i=Math.random()*L.length|0;if(L[i].l!==BM.last&&!BM.hist.includes(i))return i}return Math.random()*L.length|0}
+const bmGenre=x=>(x&&(x.k||(x.g&&x.g[0])))||'?';
+// elke keer een ander genre, helemaal willekeurig welk; ook een ander label en geen recent nummer
+function bmPick(){const L=BM.list;if(!L.length)return -1;const cur=bmGenre(BM.list[BM.i]),gs=[...new Set(L.map(bmGenre))].filter(g=>g!==cur&&g!==BM.lastG);const g=gs.length?gs[Math.random()*gs.length|0]:null;
+  const pool=[];L.forEach((x,i)=>{if((!g||bmGenre(x)===g)&&x.l!==BM.last&&!BM.hist.includes(i))pool.push(i)});BM.lastG=cur;return pool.length?pool[Math.random()*pool.length|0]:Math.random()*L.length|0}
 function bmPlay(i){const a=bmAudio(),x=BM.list[i];if(!x)return;if(BM.i>=0)BM.hist.push(BM.i);if(BM.hist.length>30)BM.hist.shift();BM.i=i;BM.last=x.l;a.src=x.s;bmVol();a.play().catch(()=>{});bmBar();if($('owPhone').classList.contains('on')&&BM.app)phoneApp('bass')}
 function bmNext(){const i=bmPick();if(i>=0)bmPlay(i)}
 function bmPrev(){const a=bmAudio();if(a.currentTime>5||!BM.hist.length){a.currentTime=0;return}const i=BM.hist.pop();BM.i=-1;bmPlay(i);BM.hist.pop()}
@@ -2814,28 +2847,26 @@ function owBass(cat){const want=!BM.hold&&!TITLE.on&&!$('dead').classList.contai
   if(want!==BM.want){BM.want=want;const a=bmAudio();if(want){if(BM.i<0||!a.src)bmNext();else a.play().catch(()=>{});bmBar()}else{a.pause();const el=$('nowP');if(el&&/via Bassment/.test(el.innerHTML))el.classList.remove('on')}}
   if(BM.want&&BM.list.length&&BM.i<0)bmNext();bmVol();
   return BM.want?null:cat}
-function bassApp(b,back){BM.app=1;$('owPhT').textContent='BASSMENT';if(!BM.list.length)bmLoad().then(()=>{if(BM.app&&BM.list.length&&$('owPhone').classList.contains('on'))bassApp(b,back)});const x=BM.list[BM.i],lk=S.ow.bmLike||(S.ow.bmLike=[]),liked=x&&lk.some(y=>y.s===x.s);
+function bassApp(b,back){BM.app=1;$('owPhT').textContent='BASSMENT';if(!BM.list.length)bmLoad().then(()=>{if(BM.app&&BM.list.length&&$('owPhone').classList.contains('on'))bassApp(b,back)});const x=BM.list[BM.i];
   b.innerHTML=back+`<div style="background:#f1efe8;color:#111;border:2px solid #000;padding:10px;font:16px var(--vt)">
     <div style="font:11px var(--px);letter-spacing:1px">BASSMENT <span style="background:#c6ff3d;padding:0 4px">IN GEEL</span></div>
-    ${x?`${x.c?`<img src="${esc(x.c)}" alt="" onerror="this.style.display='none'" style="width:100%;aspect-ratio:1;object-fit:cover;border:2px solid #000;margin-top:8px">`:''}<div style="font:bold 20px var(--vt);margin-top:6px">${esc(x.t||'')}</div><div>${esc(x.a||'')}${x.l?' · '+esc(x.l):''}${x.y?' · '+esc(x.y):''}</div><div style="opacity:.7">${(x.g||[]).map(esc).join(' · ')}${x.b?' · '+x.b+' bpm':''}</div>`
+    ${x?`${x.c?`<img src="${esc(x.c)}" alt="" onerror="this.style.display='none'" style="width:100%;aspect-ratio:1;object-fit:cover;border:2px solid #000;margin-top:8px">`:''}<div style="font:bold 20px var(--vt);margin-top:6px">${esc(x.t||'')}</div><div>${esc(x.a||'')}${x.l?' · '+esc(x.l):''}${x.y?' · '+esc(x.y):''}</div><div style="opacity:.7">${x.k?'<b>'+esc(x.k)+'</b> · ':''}${(x.g||[]).map(esc).join(' · ')}${x.b?' · '+x.b+' bpm':''}</div>`
       :`<p>${BM.list.length?'Druk op afspelen voor een nummer uit Bassment.':'Bassment laden...'}</p>`}
   </div>
   <div class="col" style="margin-top:8px"><button class="btn" id="bmPP">${BM.want&&BM.a&&!BM.a.paused?'⏸ Pauze':'▶ Afspelen'}</button>
   <button class="btn ghost" id="bmN">⏭ Volgende</button><button class="btn ghost" id="bmP">⏮ Vorige</button>
-  ${x?`<button class="btn ghost" id="bmL">${liked?'♥ Bewaard':'♡ Bewaren'}</button><button class="btn ghost" id="bmO">Pagina van het nummer openen</button>`:''}
   <button class="btn ghost" id="bmA">Bassment-app openen</button></div>
   <p style="font:15px var(--vt);color:#c3b6d4">Afspelen hier = via de gsm-speaker, overal. In een auto of met oortjes kies je ook de zender Bassment FM.</p>
-  ${lk.length?`<p style="font:9px var(--px);color:#ffcf3f">BEWAARD (${lk.length})</p>`+lk.slice(-15).reverse().map((y,i)=>`<button class="btn ghost" data-bml="${esc(y.s)}" style="width:100%;margin-bottom:6px;text-align:left">♥ ${esc(y.t||'')} · ${esc(y.a||'')}</button>`).join(''):''}`;
+  `;
   b.querySelectorAll('[data-app]').forEach(e=>e.onclick=()=>{BM.app=0;phoneApp(e.dataset.app)});
   $('bmPP').onclick=()=>{audio();if(BM.want&&BM.a&&!BM.a.paused){BM.force=false;BM.hold=true}else{BM.force=true;BM.hold=false}setTimeout(()=>bassApp(b,back),250)};
   $('bmN').onclick=()=>{audio();BM.hold=false;BM.force=BM.force||!BM.want;bmNext()};$('bmP').onclick=()=>{audio();bmPrev()};
-  if(x){$('bmL').onclick=()=>{if(liked)S.ow.bmLike=lk.filter(y=>y.s!==x.s);else lk.push({t:x.t,a:x.a,l:x.l,s:x.s,u:x.u,c:x.c});save();bassApp(b,back)};$('bmO').onclick=()=>window.open(x.u,'_blank')}
   $('bmA').onclick=()=>window.open(BM.url,'_blank');
-  b.querySelectorAll('[data-bml]').forEach(e=>e.onclick=()=>{const y=lk.find(q=>q.s===e.dataset.bml);let i=BM.list.findIndex(q=>q.s===y.s||q.u===y.u);if(i<0){BM.list.push(y);i=BM.list.length-1}BM.force=true;BM.hold=false;bmPlay(i)})}
+}
 $('owRadio').addEventListener('click',()=>{BM.hold=false});
 RADIO.splice(RADIO.length-1,0,{id:'bassment',n:'Bassment FM',cat:'bassment'});
 // ---------- nieuwe versie online? Dan één keer vanzelf herladen (gsm's houden oude bestanden lang bij)
-const OWVER='55ed5e3fa8';
+const OWVER='11ae382ba4';
 function owVerCheck(){fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=v.trim();if(!v||v===OWVER||OWVER.length!==10)return;const k='owReload'+v;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1);
   if(typeof S!=='undefined'&&ready&&!MS.id&&!WANT.on)try{save()}catch(e){}location.reload()}).catch(()=>{})}
 owVerCheck();addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(TITLE.on||busy))owVerCheck()});
