@@ -117,7 +117,7 @@ function owSky(dt){
 // ---------- plekken in Geel
 const LOC={},ROOMPOS={},ROOMBUILD={},ROOMOPEN={};
 function freeNear(x,z,r0=0){for(let r=r0;r<40;r+=1.2)for(let k=0;k<12;k++){const a=k/12*6.283+r,px=x+Math.cos(a)*r,pz=z+Math.sin(a)*r;if(inW(px,pz,3)&&!blocked(px,pz,.7)&&!wet(px,pz,.5))return{x:px,z:pz}}return{x,z}}
-function centroidOf(list,name){const e=list.find(b=>b.n===name);if(!e)return null;const p=e.q||e.p.map(v=>v/10);let x=0,z=0;for(let i=0;i<p.length;i+=2){x+=p[i];z+=p[i+1]}return{x:x/(p.length/2),z:z/(p.length/2)}}
+function centroidOf(list,name){const e=list.find(b=>b.n===name);if(!e)return null;const p=e.q||e.p.map(v=>v/10);if(!p.length)return null;let x=0,z=0;for(let i=0;i<p.length;i+=2){x+=p[i];z+=p[i+1]}return{x:x/(p.length/2),z:z/(p.length/2)}}
 function streetPt(name,near){let best=null,bd=1e9;for(const s of named){if(s.n!==name)continue;const x=(s.x1+s.x2)/2,z=(s.z1+s.z2)/2,d=near?Math.hypot(x-near.x,z-near.z):-s.len;if(d<bd){bd=d;best={x,z,s}}}if(!best)return null;const s=best.s,o=SWE(s.w)-.7,nx=-(s.z2-s.z1)/s.len,nz=(s.x2-s.x1)/s.len;return freeNear(best.x+nx*o,best.z+nz*o)}
 function owLocs(){
   const mk={x:M.markt[0]/10,z:M.markt[1]/10};LOC.markt=freeNear(mk.x,mk.z);

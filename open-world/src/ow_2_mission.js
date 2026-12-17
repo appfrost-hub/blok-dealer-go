@@ -1,6 +1,6 @@
 // ================= OPEN WERELD 2: voertuigen, vijanden en het missiesysteem
 // ---------- voertuigsoorten (elk eigen rijgedrag)
-const VK={car:{n:'Auto',top:16,acc:12,turn:1,r:1.4},brommer:{n:'Brommer',top:14.5,acc:19,turn:1.55,r:.8,two:1},fiets:{n:'Fiets',top:8.5,acc:9,turn:1.7,r:.6,two:1,quiet:1},
+const VK={car:{n:'Auto',top:16,acc:12,turn:1,r:1.4},brommer:{n:'Brommer',top:18.5,acc:23,turn:1.55,r:.8,two:1},fiets:{n:'Fiets',top:10,acc:10,turn:1.7,r:.6,two:1,quiet:1},
   van:{n:'Bestelwagen',top:12.5,acc:7,turn:.78,r:1.6},tractor:{n:'Tractor',top:7.8,acc:5,turn:.72,r:1.6,push:1},police:{n:'Politiewagen',top:18,acc:13,turn:1.05,r:1.4},sport:{n:'Raceauto',top:21,acc:16,turn:1.15,r:1.4}};
 const vkOf=c=>VK[c.kind]||(c.police?VK.police:VK.car);
 function brommerMesh(col='#e8c22a'){const g=new THREE.Group(),b=MAT(col),d=MAT('#18161c'),ch=MAT('#c0c4cc');const B=(w,h,l,m,x,y,z,rx=0)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,l),m);o.position.set(x,y,z);o.rotation.x=rx;g.add(o);return o};
@@ -24,7 +24,7 @@ function spawnVeh(kind,p,a=0,opt={}){const q=L(p);const mk={car:()=>carMesh(opt.
   const c={x:q.x,z:q.z,rx:q.x,rz:q.z,a,w:null,speed:0,driver:false,ph:0,kind:kind==='dig'?'tractor':kind,state:'parked',park:1e9,g:mk(),...opt};if(kind==='police'){c.police=1}cars.push(c);return c}
 function removeVeh(c){if(!c)return;if(P.car===c)leaveCar(true);scene.remove(c.g);const i=cars.indexOf(c);if(i>=0)cars.splice(i,1);if(c.spot){c.spot.occ=null;c.spot=null}}
 function owEnteredCar(c){const K=vkOf(c);if(K.two){P.g.visible=true}if(c.owned)S.ow.ride=c.kind;MS.onEnter&&MS.onEnter(c);$('owRadio').style.display=K.two?'none':'block'}
-function owCrash(c,sp){const K=vkOf(c);if(K.two&&sp>(c.kind==='fiets'?8:11)){leaveCar(true);hurt(sp>12?14:8);toast(c.kind==='fiets'?'Gevallen! Au, mijn knie.':'Van je brommer gevlogen!',true)}if(c.misV&&MS.vdmg!==undefined){MS.vdmg+=sp}}
+function owCrash(c,sp){const K=vkOf(c);if(K.two&&sp>(c.kind==='fiets'?9:14)){leaveCar(true);hurt(sp>15?14:8);toast(c.kind==='fiets'?'Gevallen! Au, mijn knie.':'Van je brommer gevlogen!',true)}if(c.misV&&MS.vdmg!==undefined){MS.vdmg+=sp}}
 // geparkeerde voertuigen van de speler of van een missie nooit wegtoveren
 function vehOwnedFix(){for(const c of cars)if((c.owned||c.misV)&&c!==P.car){c.driver=false;c.state='parked';c.park=1e9}}
 
@@ -94,12 +94,12 @@ function misComplete(){const id=MS.id,m=MIS[id];misCleanup();MS.id=null;S.ow.don
   if(m.after)try{m.after()}catch(e){console.error(e)}save();objUi();
   owBox(`<h2>${m.side?'ZIJMISSIE':'MISSIE'} GESLAAGD</h2><p><b style="color:#8ee05a">${esc(m.t)}</b></p>${r.coins?`<p>+${r.coins} munten</p>`:''}${r.rep?`<p>+${r.rep} respect</p>`:''}<p>+${r.xp||20} ervaring</p>${m.outro?`<p class="muted">${esc(m.outro)}</p>`:''}<div class="col"><button class="btn" id="mcOk">Verder</button></div>`);
   pause();$('mcOk').onclick=()=>{owBoxClose();resume();if(m.then)m.then()}}
-function objUi(){const el=$('owObj');if(!MS.id){el.style.display='none';el.dataset.h='';return}const s=MS.steps[MS.i];const txt=s&&(typeof s.txt==='function'?s.txt(MS.st):s.txt);if(!txt){el.style.display='none';el.dataset.h='';return}
+function objUi(){const el=$('owObj');if(!MS.id){const g=NAVG;if(g&&g.t&&!P.in){const h=`<b>VOLGENDE MISSIE</b>${esc(g.t)} · ${Math.round(Math.hypot(g.x-P.x,g.z-P.z))} m · volg de gele pijl`;if(el.dataset.h!==h){el.dataset.h=h;el.innerHTML=h}if(el.style.display!=='block')el.style.display='block';return}el.style.display='none';el.dataset.h='';return}const s=MS.steps[MS.i];const txt=s&&(typeof s.txt==='function'?s.txt(MS.st):s.txt);if(!txt){el.style.display='none';el.dataset.h='';return}
   const tm=MS.tmax?` <i>⏱ ${Math.ceil(MS.timer)} s</i>`:'';const h=`<b>${esc(MIS[MS.id].t.toUpperCase())}</b>${esc(txt)}${tm}`;if(el.dataset.h!==h){el.dataset.h=h;el.innerHTML=h}if(el.style.display!=='block')el.style.display='block'}
 // doelpijl naar het missiedoel
 let MARROW=null;
 function misArrow(){if(!MARROW){const ag=new THREE.Shape();ag.moveTo(.9,0);ag.lineTo(-.45,-.62);ag.lineTo(-.18,0);ag.lineTo(-.45,.62);ag.closePath();MARROW=new THREE.Mesh(new THREE.ShapeGeometry(ag).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:'#ffcf3f',transparent:true,opacity:.95}));MARROW.renderOrder=2;scene.add(MARROW)}
-  const tg=MS.id&&MS.st&&MS.st.tgt;MARROW.visible=!!tg&&!P.in;if(!tg)return;const d=Math.hypot(tg.x-P.x,tg.z-P.z);if(d<8){MARROW.visible=false;return}const a=Math.atan2(tg.z-P.z,tg.x-P.x),r=P.car?6.2:4;MARROW.position.set(P.x+Math.cos(a)*r,gy(P.x,P.z)+.2,P.z+Math.sin(a)*r);MARROW.rotation.y=-a}
+  const tg=NAVG;MARROW.visible=!!tg&&!P.in;if(!tg)return;const d=Math.hypot(tg.x-P.x,tg.z-P.z);if(d<8){MARROW.visible=false;return}const a=Math.atan2(tg.z-P.z,tg.x-P.x),r=P.car?6.2:4;MARROW.position.set(P.x+Math.cos(a)*r,gy(P.x,P.z)+.2,P.z+Math.sin(a)*r);MARROW.rotation.y=-a}
 
 // ---------- filmcamera voor tussenfilmpjes
 const OWCAM={on:false,x:0,y:0,z:0,lx:0,ly:0,lz:0,orbit:0};

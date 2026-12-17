@@ -84,8 +84,9 @@ const MINI={
 function kermisPlay(s){if(S.coins<5)return toast('5 munten nodig.',true);S.coins-=5;hud();pause();MINI[s.game]({},ok=>{resume();const k='k_'+s.game;S.ow.best[k]=(S.ow.best[k]||0)+(ok?1:0);if(ok){S.coins+=18;hud();toast('Gewonnen! +18 munten en een knuffel die je niet wilt.');FX.level()}else toast('Verloren. De kermisbaas lacht.',true);save()})}
 
 // ---------- gebouwen van het verhaal in de stad zetten
-function doorAt(p,txt,col,sub){const s=sign(txt,col,sub);s.position.set(p.x,4.6,p.z);scene.add(s);const d=new THREE.Mesh(new THREE.BoxGeometry(2.4,2.6,.3),new THREE.MeshBasicMaterial({color:col}));d.position.set(p.x,1.3,p.z);scene.add(d)}
+function doorAt(p,txt,col,sub){const s=sign(txt,col,sub),d=new THREE.Mesh(new THREE.BoxGeometry(2.4,2.6,.3),new THREE.MeshBasicMaterial({color:col}));if(p.ry!==undefined){owPlaceDoor(s,p,4.6);owPlaceDoor(d,p,1.3)}else{s.position.set(p.x,4.6,p.z);d.position.set(p.x,1.3,p.z)}scene.add(s,d)}
 function owInit(){owState();owLocs();
+  for(const k of ['frituur','kleren']){const f=owFacade(LOC[k]);if(f)LOC[k]=f}
   ROOMPOS.fri=LOC.frituur;ROOMPOS.kle=LOC.kleren;doorAt(LOC.frituur,'FRITUUR','#ff8a3a','Moeke Vervloet');doorAt(LOC.kleren,'KLEREN','#b07ae0','Kleerkast Kempen');
   const sp=freeNear(LOC.seppe.x,LOC.seppe.z);SEPPE.x=sp.x;SEPPE.z=sp.z;const s=sign('WERKPLAATS','#e65a19','Seppe: brommers & co');s.position.set(sp.x,4.6,sp.z+.01);scene.add(s);
   const sm=human({shirt:'#3a4a6a',skin:'#f0c8a8',cap:1,capCol:'#e65a19',pants:'#2a3040'});scene.add(sm);place(sm,sp.x+1.2,sp.z+1.2,0);SEPPE.g=sm;
@@ -145,7 +146,8 @@ function owUpdate(dt,t){owTime(dt);padTick();misTick(dt);enemyTick(dt);polTick(d
   owT2-=dt;if(owT2<=0){owT2=1;vehOwnedFix();const key=MS.id?'-':Object.keys(MIS).filter(k=>misAvailable(k)&&(!MIS[k].side||!MIS[k].rep)).join(',')+'|'+MAIN.find(k=>!S.ow.done[k]);if(key!==giverKey){giverKey=key;giverMarks()}
     if(STALLS&&STALLS.mkt)STALLS.mkt.visible=owDow()===2&&S.ow.hour>7&&S.ow.hour<13;
     if(BRG&&!S.ow.f.egg_mid&&S.ow.hour<.25&&onBr(P.x,P.z)&&!MS.id){S.ow.f.egg_mid=1;say([['???','...'],['Stem uit de Nete','Twaalf slagen... nog niet. Nog niet, Vervloet.'],['Robke','Wie zei dat?! ...Ik moet minder frieten eten voor het slapengaan.']]);owGram('Robke','Iemand anders ook stemmen gehoord om middernacht op de fly-over? Vraag voor een vriend.')}}
-  OBJT-=dt;if(MS.id&&OBJT<=0){OBJT=.2;objUi()}if(WHEEL)WHEEL.rotation.z+=dt*.12;
+  owNavTick(dt);owUnstuck(dt);owCopAnim(dt);
+  OBJT-=dt;if(OBJT<=0){OBJT=MS.id?.2:.5;objUi()}if(WHEEL)WHEEL.rotation.z+=dt*.12;
   if(GNOME){const gx=GNOME.position.x,gz=GNOME.position.z,d=Math.hypot(P.x-gx,P.z-gz);if(d>60){GNOME.position.set(P.x-2,0,P.z-2)}else if(d>2.2&&!P.car){GNOME.position.x+=(P.x-gx)/d*dt*3.4;GNOME.position.z+=(P.z-gz)/d*dt*3.4;GNOME.rotation.y=Math.atan2(P.x-gx,P.z-gz)}GNOME.position.y=gy(GNOME.position.x,GNOME.position.z)}
   if(SEPPE.g)animH(SEPPE.g,t,false)}
 function owUpdateIn(dt,t){owTime(dt);padTick();misTick(dt);tensionTick(dt)}
@@ -153,4 +155,4 @@ function owRender(dt,t){if(!ready)return;dynRes();owSky(dt);chunkCull(dt);markTi
   rideTick(dt,t);
   if(EV.cur&&EV.cur.g&&!EV.cur.raw&&EV.cur.g.parent)place(EV.cur.g,EV.cur.x,EV.cur.z,EV.cur.a||0),EV.cur.lie&&(EV.cur.g.position.y=.35)}
 function owCaught(kind){if(MS.id){const m=MIS[MS.id];P.hp=100;WANT.on=false;WANT.stars=0;WANT.out=0;polReset();for(const c of cops)if(c.mode==='chase'){c.mode='patrol';c.alert.visible=false}misFail(kind==='dood'?'Je bent neergegaan.':'De politie heeft je opgepakt.');return true}
-  polReset();return false}
+  polReset();if(kind==='dood'){owDeath();return true}return false}

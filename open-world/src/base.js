@@ -103,7 +103,7 @@ let PG=null,CG=null; // voetgangers- en autograaf
 function inPoly(x,y,p){let c=false;for(let i=0,j=p.length-2;i<p.length;j=i,i+=2){const xi=p[i],yi=p[i+1],xj=p[j],yj=p[j+1];if((yi>y)!==(yj>y)&&x<(xj-xi)*(y-yi)/(yj-yi)+xi)c=!c}return c}
 function bbox(p){let a=1e9,b=1e9,c=-1e9,d=-1e9;for(let i=0;i<p.length;i+=2){a=Math.min(a,p[i]);c=Math.max(c,p[i]);b=Math.min(b,p[i+1]);d=Math.max(d,p[i+1])}return[a,b,c,d]}
 function blocked(x,z,r){
-  if(!inW(x,z,r))return true;if(brWall(x,z,r)||wet(x,z,r))return true;
+  if(!inW(x,z,r))return true;if(brWall(x,z,r)||wet(x,z,r))return true;if(typeof owRB==='function'&&owRB(x,z,r))return true;
   for(const [ox,oz] of [[0,0],[r,0],[-r,0],[0,r],[0,-r],[r*.7,r*.7],[-r*.7,r*.7],[r*.7,-r*.7],[-r*.7,-r*.7]]){
     const px=x+ox,pz=z+oz,list=grid.get(Math.floor(px/GS)+','+Math.floor(pz/GS));if(!list)continue;
     for(const p of list){const b=p.bb;if(px<b[0]||px>b[2]||pz<b[1]||pz>b[3])continue;if(inPoly(px,pz,p))return true}
@@ -170,12 +170,15 @@ function buildWorld(m){
   const dm=v=>v/10;
   // botsing
   segAdd(m.roads.filter(r=>r.c));
+  const cleanP=p=>{if(p.length>6&&p[0]===p[p.length-2]&&p[1]===p[p.length-1])p=p.slice(0,-2);let ch=true,g=0;while(ch&&g++<50&&p.length>6){ch=false;const n=p.length/2;for(let i=0;i<n;i++){const a=(i+n-1)%n,b=(i+1)%n,ax=p[a*2]-p[i*2],az=p[a*2+1]-p[i*2+1],bx=p[b*2]-p[i*2],bz=p[b*2+1]-p[i*2+1],la=Math.hypot(ax,az),lb=Math.hypot(bx,bz);
+      if(la<.3||lb<.3||(ax*bx+az*bz)/(la*lb)>.88){p.splice(i*2,2);ch=true;break}}}
+    if(p.length===6){for(let i=0;i<3;i++){const a=(i+2)%3,b=(i+1)%3,ax=p[a*2]-p[i*2],az=p[a*2+1]-p[i*2+1],bx=p[b*2]-p[i*2],bz=p[b*2+1]-p[i*2+1],la=Math.hypot(ax,az),lb=Math.hypot(bx,bz);if(la<.3||lb<.3||(ax*bx+az*bz)/(la*lb)>.88)return []}}return p};
   for(const e of [...m.bld,...m.church]){
-    const p=e.p.map(dm);
+    let p=cleanP(e.p.map(dm));
     for(let pass=0;pass<2;pass++)for(let i=0;i<p.length;i+=2){const L=SEGG.get(Math.floor(p[i]/20)+','+Math.floor(p[i+1]/20));if(!L)continue;
       for(const sg of L){const dx=sg.x2-sg.x1,dz=sg.z2-sg.z1,t=Math.max(0,Math.min(1,((p[i]-sg.x1)*dx+(p[i+1]-sg.z1)*dz)/(dx*dx+dz*dz))),cx=sg.x1+dx*t,cz=sg.z1+dz*t,vx=p[i]-cx,vz=p[i+1]-cz,d=Math.hypot(vx,vz),need=sg.sw+.3;
         if(d<need&&d>.05&&need-d<4.5){p[i]=cx+vx/d*need;p[i+1]=cz+vz/d*need}}}
-    for(let i=0;i<p.length;i++)e.p[i]=Math.round(p[i]*10);
+    p=cleanP(p);e.p=p.map(v=>Math.round(v*10));
     e.q=p;const bb=p.bb=bbox(p);
     for(let gx=Math.floor(bb[0]/GS);gx<=Math.floor(bb[2]/GS);gx++)for(let gz=Math.floor(bb[1]/GS);gz<=Math.floor(bb[3]/GS);gz++){const k=gx+','+gz;if(!grid.has(k))grid.set(k,[]);grid.get(k).push(p)}
   }
@@ -402,7 +405,7 @@ function human(o){
   for(let i=H0;i<B.length;i++){const b=B[i].slice();while(b.length<8)b.push(0);const k=.8;b[2]*=k;b[3]=1.6+(b[3]-1.6)*k;b[4]*=k;b[8]=k;B[i]=b}
   const body=mg(B);g.add(lL,lR,body,aL,aR);
   if(o.gun){const gun=new THREE.Mesh(new THREE.BoxGeometry(.08,.12,.4),MAT('#111'));gun.position.set(0,-.62,.18);aR.add(gun);g.userData.gun=gun}
-  Object.assign(g.userData,{lL,lR,aL,aR});g.scale.setScalar((o.s||1.45)*(ty==='kid'?.72:ty==='old'?.95:1));scene.add(g);return g;
+  Object.assign(g.userData,{lL,lR,aL,aR,body});g.scale.setScalar((o.s||1.45)*(ty==='kid'?.72:ty==='old'?.95:1));scene.add(g);return g;
 }
 function dogMesh(){const c=pick(['#c8a070','#3a2a20','#f0e8d8','#1a1a1a','#8a5a30']);
   const g=new THREE.Group();const body=mg([[gCap(.16,.45),c,0,.5,0,Math.PI/2,0,0],[gSph(.15,10,8),c,0,.68,.36],[gBox(.1,.1,.14),shade(c,.85),0,.64,.5],[gSph(.03,6,5),'#111',0,.66,.57],[gBox(.06,.12,.04),shade(c,.7),-.08,.82,.34],[gBox(.06,.12,.04),shade(c,.7),.08,.82,.34],[gCyl(.03,.02,.3,6),c,0,.62,-.38,-.8,0,0]]);
@@ -411,7 +414,10 @@ function dogMesh(){const c=pick(['#c8a070','#3a2a20','#f0e8d8','#1a1a1a','#8a5a3
 function bikeMesh(){const g=new THREE.Group(),c=pick(['#c03040','#2a5a8a','#1a1a1a','#2ea050','#f0f0f0']);
   const w=new THREE.TorusGeometry(.32,.04,6,16);const m=mg([[w,'#1a1a1a',0,.34,.5,0,Math.PI/2,0],[w,'#1a1a1a',0,.34,-.5,0,Math.PI/2,0],[gBox(.05,.05,.95),c,0,.62,0],[gBox(.05,.5,.05),c,0,.5,-.18,.3,0,0],[gBox(.05,.45,.05),c,0,.55,.4,-.3,0,0],[gBox(.4,.04,.04),'#333',0,.82,.48],[gBox(.14,.05,.24),'#111',0,.82,-.2]]);
   g.add(m);scene.add(g);g.scale.setScalar(1.45);return g}
-function animH(g,t,mv,sp=10,aim){const u=g.userData,s=mv?Math.sin(t*sp)*.7:0;if(mv)g.position.y+=Math.abs(Math.cos(t*sp))*.06*g.scale.x;u.lL.rotation.x=s;u.lR.rotation.x=-s;u.aL.rotation.x=-s*.8;u.aR.rotation.x=aim?-1.5:s*.8}
+function animH(g,t,mv,sp=10,aim){const u=g.userData,ph=t*sp+(u.ph||(u.ph=Math.random()*6.28)),k=sp>12?1:.75+sp*.02,s=mv?Math.sin(ph)*.62*k:0;
+  if(mv)g.position.y+=Math.abs(Math.cos(ph))*.07*k*g.scale.x;else g.position.y+=Math.sin(t*1.7+u.ph)*.008;
+  u.lL.rotation.x=s;u.lR.rotation.x=-s;u.lL.rotation.z=u.lR.rotation.z=0;u.aL.rotation.x=mv?-s*.85:Math.sin(t*1.3+u.ph)*.05;u.aR.rotation.x=aim?-1.5:mv?s*.85:-Math.sin(t*1.3+u.ph)*.05;u.aL.rotation.z=mv?.08:.04;u.aR.rotation.z=mv?-.08:-.04;
+  if(u.body){u.body.rotation.y=mv?Math.sin(ph)*.12*k:0;u.body.rotation.x=mv?.05*k:0}}
 const WIDE=w=>w>=5.5,LANEO=w=>w/4+.35,SPOT=w=>LANEO(w)+2.42,AH=w=>WIDE(w)?SPOT(w)+1.25:w/2+1.1,BIKE=w=>WIDE(w)?AH(w)+1.15:AH(w),SWE=w=>AH(w)+(WIDE(w)?2.5:1.9),CURB=.16;
 var SEGG=new Map();
 function segAdd(roads){for(const r of roads){const p=r.p;for(let i=0;i+3<p.length;i+=2){const x1=p[i]/10,z1=p[i+1]/10,x2=p[i+2]/10,z2=p[i+3]/10;if(x1===x2&&z1===z2)continue;const sg={x1,z1,x2,z2,ah:AH(r.w),sw:SWE(r.w)},e=sg.sw;
@@ -772,8 +778,8 @@ function driveCar(dt){
   const nx=c.x+Math.cos(c.a)*c.speed*dt,nz=c.z+Math.sin(c.a)*c.speed*dt;
   if(blocked(nx,nz,K.r)&&!blocked(c.x,c.z,K.r)){if(Math.abs(c.speed)>8){bang(.4,.3);toast('Boem!',true);owCrash(c,Math.abs(c.speed))}c.speed*=-.3}else{c.x=nx;c.z=nz}
   carBump(c);c.rx=c.x;c.rz=c.z;P.x=c.x;P.z=c.z;P.a=c.a;
-  if(Math.abs(c.speed)>5)for(const k of cops)if(k.mode!=='dead'&&Math.hypot(k.x-c.x,k.z-c.z)<2){killCop(k);alertCops(c.x,c.z,60);heat=30}
-  if(Math.abs(c.speed)>4)scare(c.x,c.z,10);
+  if(Math.abs(c.speed)>2.5)for(const k of cops)if(k.mode!=='dead'&&!(k.hitT>0)&&Math.hypot(k.x-c.x,k.z-c.z)<2.2)owCopHit(c,k);
+  if(Math.abs(c.speed)>4&&!onAsph(c.x,c.z))scare(c.x,c.z,10);
 }
 
 const LANE=1.25;
@@ -820,7 +826,7 @@ function promptText(it){if(!it)return '';const n={enter:()=>'Binnengaan: '+ROOMD
 
 // ================= stemmen (spraak van de gsm, met accent in woordkeuze en toon)
 const MARN=new Set(['Youssef','Bilal','Rachid','Hamza','Karim','Ayoub','Nordin','Zakaria','Anas','Fatima','Ilias','Nadia','Imane','Soufiane','Driss','Brahim']);
-const FEMN=new Set(['Tante Rita','Sofie','Lotte','Fatima','Nadia','Imane','Jana']);
+const FEMN=new Set(['Moeke','Hilde Claes','Josée','Mariette','Tante Rita','Sofie','Lotte','Fatima','Nadia','Imane','Jana']);
 function pickVoice(fem){if(!window.speechSynthesis)return null;const v=speechSynthesis.getVoices();const be=v.filter(x=>/nl[-_]BE/i.test(x.lang)),nl=v.filter(x=>/^nl/i.test(x.lang)),L=be.length?be:nl;if(!L.length)return null;
   return L.find(x=>fem?/female|ellen|claire|fenna|lotte|vrouw/i.test(x.name):/xander|frank|male|man\b/i.test(x.name)&&!/female/i.test(x.name))||L[0]}
 function accentTxt(n,t){t=t.replace(/[“”"]/g,'').replace(/[^\p{L}\p{N}\s.,!?'-]/gu,'');const r=Math.random;
@@ -829,8 +835,8 @@ function accentTxt(n,t){t=t.replace(/[“”"]/g,'').replace(/[^\p{L}\p{N}\s.,!?
   else{sub([[/\bniet\b/gi,'nie'],[/\bwat\b/gi,'wa'],[/\bgoed\b/gi,'goe'],[/\bmaar\b/gi,'mor'],[/\bheel\b/gi,'hiel'],[/\bhebt\b/gi,'hedde'],[/\bzijt\b/gi,'zedde'],[/\bAllez\b/g,'Allei'],[/\ballez\b/g,'allei'],[/\book\b/gi,'ok']]);if(r()<.4)t=['Allei, ','Awel, ','Zeg, '][r()*3|0]+t.charAt(0).toLowerCase()+t.slice(1);if(r()<.5)t=t.replace(/[.!?]*$/,'')+[', zenne.',', seg.',', é.'][r()*3|0]}
   return t}
 function speak(n,txt){try{if(!SND.sfx||!SND.vox||!window.speechSynthesis||!txt)return;const fem=FEMN.has(n),mar=MARN.has(n),h=hash(n.length,n.charCodeAt(0),3);
-  const u=new SpeechSynthesisUtterance(accentTxt(n,txt)),v=pickVoice(fem);if(v){u.voice=v;u.lang=v.lang}else u.lang='nl-BE';
-  u.rate=(mar?1.06:.9)+h*.08;u.pitch=(fem?1.18:mar?.88:.76)+h*.14;u.volume=Math.min(1,SND.sv+.1);speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+  const vp=owVoice(n),F=vp?vp.fem:fem,u=new SpeechSynthesisUtterance(accentTxt(n,txt)),v=owPickVoice(F,vp?vp.vi:0)||pickVoice(F);if(v){u.voice=v;u.lang=v.lang}else u.lang='nl-BE';
+  if(vp){u.rate=vp.r;u.pitch=vp.p}else{u.rate=(mar?1.06:.9)+h*.08;u.pitch=(F?1.18:mar?.88:.76)+h*.14}u.volume=Math.min(1,SND.sv+.1);speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
 if(window.speechSynthesis)speechSynthesis.getVoices();
 
 // ================= binnen: kebabzaak, garage, coffeeshop
@@ -977,7 +983,7 @@ function update(dt,t){
     else{
       const sees=d<COPR*2.2&&los(c.x,c.z,tx,tz);
       if(d>2)toward(c,tx,tz,P.car?6:5.3,dt);c.mv=d>2;c.a=Math.atan2(tz-c.z,tx-c.x);
-      if(!P.car&&d<2.3&&!(Object.keys(S.weapons).length&&P.aimT>0)&&!owNoArrest())return caught('arrest');
+      if(owCopMelee(c,d,dt))return;
       c.cool-=dt;if(sees&&d<20&&c.cool<=0){c.cool=rnd(.9,1.6);tracer(c.x,c.z,tx+rnd(-1,1),tz+rnd(-1,1),0x8ab4ff);bang(.45,.8);if(Math.random()<(P.car?.25:.42))hurt(rnd(8,13));if(P.hp<=0)return}
       if(sees)c.lost=0;else c.lost+=dt;if(d>60)c.lost+=dt;
       if(c.lost>7){c.mode='patrol';c.alert.visible=false;c.edge.material.color.set('#fff3a0');c.fill.material.color.set('#fff3a0');c.w=null;if(!cops.some(k=>k.mode==='chase'))ST('escapes')}
@@ -1012,7 +1018,7 @@ function render(t,dt){
   // pijlen
   const tg=[nearestOf(dealers),nearestOf(klanten),{e:shop,d:Math.hypot(shop.x-P.x,shop.z-P.z)},{e:gar,d:Math.hypot(gar.x-P.x,gar.z-P.z)},{e:keb,d:Math.hypot(keb.x-P.x,keb.z-P.z)}];
   let bi=-1,bd=1e9;for(let i=1;i<tg.length;i++){const o=tg[i];if(o&&o.e&&o.d<bd){bd=o.d;bi=i}}const gy0=gy(P.x,P.z);
-  arrows.forEach((ar,i)=>{const o=tg[i];if(P.in||!o||!o.e||o.d<14||(i!==0&&i!==bi)){ar.visible=false;return}ar.visible=true;const a=Math.atan2(o.e.z-P.z,o.e.x-P.x),r=(P.car?5.6:3.4)+(i?.7:0);ar.position.set(P.x+Math.cos(a)*r,gy0+.12,P.z+Math.sin(a)*r);ar.rotation.y=-a});
+  arrows.forEach((ar,i)=>{const o=tg[i];if(true){ar.visible=false;return}ar.visible=true;const a=Math.atan2(o.e.z-P.z,o.e.x-P.x),r=(P.car?5.6:3.4)+(i?.7:0);ar.position.set(P.x+Math.cos(a)*r,gy0+.12,P.z+Math.sin(a)*r);ar.rotation.y=-a});
   owRender(dt,t);
   // camera
   camUpdate(dt,t);
@@ -1384,7 +1390,7 @@ function miniTick(dt){mmT-=dt;const cv2=$('mini');if(mmT>0||!cv2||!mmBase)return
   for(const k of klanten){const q=at(k.x,k.z);if(ok(q)){c.fillStyle='#6fd3ff';c.fillRect(q[0]-1,q[1]-1,3,3)}}
   for(const s of [shop,gar,keb]){if(!s)continue;const q=at(s.x,s.z);if(ok(q)){c.strokeStyle='#ffa53a';c.lineWidth=1;c.strokeRect(q[0]-1.5,q[1]-1.5,4,4)}}
   const bl=performance.now()%500<250;c.fillStyle=bl?'#ff4a5e':'#5a8aff';for(const k of cops){if(k.mode==='dead')continue;if(k.mode==='chase'&&bl)continue;const q=at(k.x,k.z);if(ok(q)){c.fillRect(q[0]-1,q[1]-1,1,1);c.fillRect(q[0]+1,q[1]-1,1,1);c.fillRect(q[0],q[1],1,1);c.fillRect(q[0]-1,q[1]+1,1,1);c.fillRect(q[0]+1,q[1]+1,1,1)}}
-  c.save();c.translate(W/2,W/2);c.rotate(P.a+Math.PI/2);c.fillStyle='#ffffff';c.beginPath();c.moveTo(0,-3.5);c.lineTo(3,3);c.lineTo(-3,3);c.closePath();c.fill();c.restore();
+  owMini(c,at,ok);c.save();c.translate(W/2,W/2);c.rotate(P.a+Math.PI/2);c.fillStyle='#ffffff';c.beginPath();c.moveTo(0,-3.5);c.lineTo(3,3);c.lineTo(-3,3);c.closePath();c.fill();c.restore();
   c.strokeStyle='#ffcf3f';c.lineWidth=2;c.strokeRect(1,1,W-2,W-2)}
 
 // ================= third-person camera
@@ -1493,15 +1499,15 @@ function start(){
   for(const c of civs){const q=roadSpot(10,105);c.x=q.x;c.z=q.z;placeOn(c,PG,true)}
   makeBirds();
   // coffeeshop en garage
-  const mk=new THREE.Group();let sp=roadSpot(50,110);shop={x:sp.x,z:sp.z};
-  const s1=sign('COFFEESHOP','#8ee05a','De Groene Wolk');s1.position.set(shop.x,4.6,shop.z);scene.add(s1);
-  const door=new THREE.Mesh(new THREE.BoxGeometry(2.4,2.6,.3),new THREE.MeshBasicMaterial({color:'#ff9be0'}));door.position.set(shop.x,1.3,shop.z);scene.add(door);
-  sp=roadSpot(160,300);gar={x:sp.x,z:sp.z};
-  const s2=sign('WAPENS','#ff4a5e','Garage van Driss');s2.position.set(gar.x,4.6,gar.z);scene.add(s2);
-  const gd=new THREE.Mesh(new THREE.BoxGeometry(3.2,2.8,.3),MAT('#7a7a82'));gd.position.set(gar.x,1.4,gar.z);scene.add(gd);
-  sp=roadSpot(90,200,{x:M.markt[0]/10,z:M.markt[1]/10});keb={x:sp.x,z:sp.z};
-  const s3=sign('KEBAB','#ffa53a','Al Medina');s3.position.set(keb.x,4.6,keb.z);scene.add(s3);
-  const kd=new THREE.Mesh(new THREE.BoxGeometry(2.6,2.6,.3),new THREE.MeshBasicMaterial({color:'#ffd08a'}));kd.position.set(keb.x,1.3,keb.z);scene.add(kd);
+  const mk=new THREE.Group();let sp=owFacadeSpot(()=>roadSpot(50,110));shop={x:sp.x,z:sp.z};
+  const s1=sign('COFFEESHOP','#8ee05a','De Groene Wolk');owPlaceDoor(s1,sp,4.6);scene.add(s1);
+  const door=new THREE.Mesh(new THREE.BoxGeometry(2.4,2.6,.3),new THREE.MeshBasicMaterial({color:'#ff9be0'}));owPlaceDoor(door,sp,1.3);scene.add(door);
+  sp=owFacadeSpot(()=>roadSpot(160,300));gar={x:sp.x,z:sp.z};
+  const s2=sign('WAPENS','#ff4a5e','Garage van Driss');owPlaceDoor(s2,sp,4.6);scene.add(s2);
+  const gd=new THREE.Mesh(new THREE.BoxGeometry(3.2,2.8,.3),MAT('#7a7a82'));owPlaceDoor(gd,sp,1.4);scene.add(gd);
+  sp=owFacadeSpot(()=>roadSpot(90,200,{x:M.markt[0]/10,z:M.markt[1]/10}));keb={x:sp.x,z:sp.z};
+  const s3=sign('KEBAB','#ffa53a','Al Medina');owPlaceDoor(s3,sp,4.6);scene.add(s3);
+  const kd=new THREE.Mesh(new THREE.BoxGeometry(2.6,2.6,.3),new THREE.MeshBasicMaterial({color:'#ffd08a'}));owPlaceDoor(kd,sp,1.3);scene.add(kd);
   const spit=new THREE.Mesh(new THREE.CylinderGeometry(.25,.4,1.4,10),MAT('#b0703a'));spit.position.set(keb.x+1.8,1.2,keb.z);scene.add(spit);
   const ag=new THREE.Shape();ag.moveTo(.8,0);ag.lineTo(-.4,-.55);ag.lineTo(-.15,0);ag.lineTo(-.4,.55);ag.closePath();
   arrows=['#8ee05a','#6fd3ff','#ff9be0','#ff4a5e','#ffa53a'].map(c=>{const m=new THREE.Mesh(new THREE.ShapeGeometry(ag).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:c,transparent:true,opacity:.9}));m.renderOrder=1;scene.add(m);return m});
@@ -1513,7 +1519,7 @@ fetch('../geel3d.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.jso
   $('loadT').textContent='Straten en gebouwen plaatsen…';
   try{await document.fonts.ready}catch(e){}
   await new Promise(r=>setTimeout(r,30));
-  buildWorld(m);start();owInit();ready=true;busy=true;$('load').style.display='none';
+  buildWorld(m);owRaster();start();owInit();ready=true;busy=true;$('load').style.display='none';
   owMenu();
   setInterval(()=>{if(ready&&!busy)save()},5000);
 }).catch(e=>{console.error(e);$('loadT').textContent='De kaart kon niet laden. Herlaad de pagina.'});

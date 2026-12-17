@@ -15,7 +15,8 @@ ROOMBUILD.fri=(box,add,lamp,g,obs)=>{box(7,1.1,1,'#d8d0c0',0,.55,-2.6);add(new T
 ROOMBUILD.kle=(box,add,lamp,g,obs)=>{box(4,1,.9,'#d8d0e0',0,.5,-2.6);for(let r=0;r<2;r++)for(let i=0;i<6;i++){const col=['#c83a2a','#2a5ad0','#2a8a3a','#ffcf3f','#1e1d28','#e05aa0'][i];box(.5,.9,.1,col,-5.6+i*.55,1.4,-1.5+r*3);}
   for(const x of [-6,6])box(.2,2.4,3,'#b8a8c8',x,1.2,1,true);add(new THREE.PlaneGeometry(4,1.2),new THREE.MeshBasicMaterial({map:signTex(['KLEERKAST KEMPEN','Hoodies · Petten · Jassen'],'#7a3fa0','#fff1c8',512,150)}),0,2.6,-4.88);box(1.4,2.2,.1,new THREE.MeshLambertMaterial({color:'#cfefff',emissive:'#203040'}),5,1.1,-4.85)};
 ROOMOPEN.fri=()=>openFrituur();ROOMOPEN.kle=()=>openKleren();
-function owRoomEntered(k){if(k==='fri'&&!S.ow.f.firstHome){S.ow.f.firstHome=1}}
+function owRoomEntered(k){if(k==='fri'&&!S.ow.f.firstHome){S.ow.f.firstHome=1}
+  const gv=k==='fri'?'frituur':k==='kle'?'kleren':null;if(gv&&!MS.id){const g=GIVERS.find(x=>MIS[x.id].giver===gv);if(g)setTimeout(()=>{if(P.in===k&&!MS.id&&!$('owBox').classList.contains('on'))misIntro(g.id)},700)}}
 function owRoomLeft(k){}
 const OUTFITS=[{id:'std',n:'Zwarte hoodie',p:0,hood:'#1e1d28',neon:'#8ee05a'},{id:'kemp',n:'Kempense jager',p:120,hood:'#3a5a2a',neon:'#e8c22a',pants:'#4a3a2a'},{id:'rood',n:'Frituurrood',p:90,hood:'#c83a2a',neon:'#fff1c8'},{id:'chic',n:'Zondagspak',p:300,hood:'#2a2a3a',neon:'#e8e0d0',pants:'#1a1a22'},{id:'neon',n:'Kermisneon',p:180,hood:'#e05aa0',neon:'#2ee6ff'},{id:'wit',n:'Witte trainingsbroek',p:150,hood:'#f2f2f2',neon:'#2a5ad0',pants:'#e8e8e8'},{id:'gold',n:'Gouden frietvork-editie',p:0,hood:'#c8a040',neon:'#ffcf3f',secret:'fv'}];
 function setOutfit(o){S.ow.cloth={hood:o.hood,neon:o.neon,pants:o.pants};const vis=P.g.visible;scene.remove(P.g);P.g=hero();silhouette(P.g);P.g.visible=vis;save()}
@@ -101,8 +102,9 @@ function polTick(dt,t){
   if(seen){POL.seen={x:P.x,z:P.z};POL.hide=0}else POL.hide+=dt;
   if(st>=2&&!inCircle()&&POL.hide>18+st*7){WANT.on=false;WANT.stars=0;WANT.out=0;for(const c of cops)if(c.mode==='chase'){c.mode='patrol';c.alert.visible=false;c.edge.material.color.set('#fff3a0');c.fill.material.color.set('#fff3a0');c.w=null}toast('Je bent ze kwijt. De politie stopt met zoeken.');ST('escapes');polReset();return}
   // politiewagens rijden naar waar je het laatst gezien bent
-  POL.carT-=dt;if(st>=2&&POL.carT<=0){POL.carT=4;for(const c of cars){if(!c.police||c===P.car||c.rb)continue;c.vmax=13+st;c.ign=1;c.driver=true;c.state='drive';const s=nearNode(c.x,c.z,c.a)||nearNode(c.x,c.z),g=nearNode(POL.seen.x,POL.seen.z);const r=s&&g&&astar(s,g);if(r){c.path=lanePts(r);c.pi=0}
-      if(!P.car&&Math.hypot(c.x-P.x,c.z-P.z)<16&&POL.extra.length<st*2){const e=polCop(c.x,c.z,st>=4);setChase(e)}}}
+  POL.carT-=dt;if(st>=1&&POL.carT<=0){POL.carT=4;for(const c of cars){if(!c.police||c===P.car||c.rb)continue;c.vmax=13+st;c.ign=1;c.driver=true;c.state='drive';const s=nearNode(c.x,c.z,c.a)||nearNode(c.x,c.z),g=nearNode(POL.seen.x,POL.seen.z);const r=s&&g&&astar(s,g);if(r){c.path=lanePts(r);c.pi=0}
+      if((!P.car||Math.abs(P.car.speed)<4)&&Math.hypot(c.x-P.x,c.z-P.z)<16&&!(c.outT>0)&&POL.extra.length<st*2+1){c.outT=12;c.speed=0;const e=polCop(c.x+Math.cos(c.a+1.57)*2.2,c.z+Math.sin(c.a+1.57)*2.2,st>=4);setChase(e);toast('Een agent stapt uit!')}}}
+  for(const c of cars)if(c.outT>0)c.outT-=dt;
   // extra agenten
   const want=st>=4?3:st>=3?2:st>=2?1:0;if(POL.extra.length<want&&Math.random()<dt*.3){const q=roadSpot(50,90);const e=polCop(q.x,q.z,st>=4);setChase(e)}
   // wegversperring vanaf 3 sterren
@@ -177,7 +179,8 @@ function evEnd(ok,msg,coins=0,silent){const e=EV.cur;if(!e)return;if(e.g)scene.r
 function owNear(chk,inside){
   if(ACTH&&Math.hypot(ACTH.x-P.x,ACTH.z-P.z)<3.2&&!P.car)return {k:'ow',e:{label:ACTH.label,fn:ACTH.fn}};
   if(inside){if(P.in==='keb'&&!S.ow.clues.menu&&S.ow.done.m3){const R=ROOMS.keb;chk('ow',{label:'Achter het menu kijken',fn:()=>clueGot('menu')},R.ox+1.2,R.oz-4.3,2.6)}
-    if(P.in==='fri'&&!S.ow.clues.kelder&&S.ow.done.m11){const R=ROOMS.fri;chk('ow',{label:'Kelder doorzoeken',fn:()=>clueGot('kelder')},R.ox+6.4,R.oz-1.5,2.4)}
+    if(P.in==='fri'){const R=ROOMS.fri;chk('ow',{label:'Naar de kelder',fn:openKelder},R.ox+6.4,R.oz-1.5,2.4)}
+    if(P.in==='fri'||P.in==='kle'){const gv=P.in==='fri'?'frituur':'kleren',R=ROOMS[P.in];for(const g of GIVERS)if(MIS[g.id].giver===gv)chk('ow',{label:'Missie: '+MIS[g.id].t,fn:()=>misIntro(g.id)},P.x,P.z,1)}
     if(P.in==='fri'){const R=ROOMS.fri;chk('ow',{label:'Kassa en opslaan',fn:openFrituur},R.ox+5.6,R.oz+3.4,2)}return null}
   if(P.car)return null;
   for(const g of GIVERS)chk('ow',{label:(MIS[g.id].side?'Zijmissie: ':'Missie: ')+MIS[g.id].t,fn:()=>misIntro(g.id)},g.x,g.z,3);
