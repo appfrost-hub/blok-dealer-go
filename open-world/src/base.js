@@ -89,8 +89,8 @@ function geo(p,c,u){const g=new THREE.BufferGeometry();g.setAttribute('position'
 function canvasTex(w,h,fn){const c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.anisotropy=4;return t}
 
 // ================= wereld
-let HALF=1000,M=null,EXT=null,BB=[-1000,-1000,1000,1000],BRG=null,WG=new Map();
-const inW=(x,z,m)=>(Math.abs(x)<HALF-m&&Math.abs(z)<HALF-m)||(EXT&&x>EXT[0]&&x<EXT[2]-m&&z>EXT[1]+m&&z<EXT[3]-m);
+let HALF=1000,M=null,EXT=null,EXTS=[],BB=[-1000,-1000,1000,1000],BRG=null,WG=new Map();
+const inW=(x,z,m)=>(Math.abs(x)<HALF-m&&Math.abs(z)<HALF-m)||(EXT&&x>EXT[0]&&x<EXT[2]-m&&z>EXT[1]+m&&z<EXT[3]-m)||EXTS.some(r=>x>r[0]+m&&x<r[2]-m&&z>r[1]+m&&z<r[3]-m);
 // brug (fly-over): hoogte langs de as, 0 buiten de brug
 function bh(x,z){const B=BRG;if(!B)return 0;const dx=x-B.cx,dz=z-B.cz,l=-dx*B.uz+dz*B.ux;if(Math.abs(l)>B.hw)return 0;const a=Math.abs(dx*B.ux+dz*B.uz);if(a>=B.span+B.ramp)return 0;if(a<=B.span)return B.h;const f=1-(a-B.span)/B.ramp;return B.h*f*f*(3-2*f)}
 const onBr=(x,z)=>bh(x,z)>.12;
@@ -156,10 +156,12 @@ function toward(e,tx,tz,speed,dt,r=.45){
 const lampPos=[],WINMATS=[],LAMPS={};let ASPH=null;
 function buildWorld(m){
   M=m;HALF=m.half;if(m.ext){EXT=m.ext.map(v=>v/10);BB=[-HALF,Math.min(-HALF,EXT[1]),Math.max(HALF,EXT[2]),Math.max(HALF,EXT[3])]}else BB=[-HALF,-HALF,HALF,HALF];
+  EXTS=(m.ext2||[]).map(r=>r.map(v=>v/10));for(const r of EXTS){BB[0]=Math.min(BB[0],r[0]);BB[1]=Math.min(BB[1],r[1]);BB[2]=Math.max(BB[2],r[2]);BB[3]=Math.max(BB[3],r[3])}
+  for(const r of m.roads)if(r.c&&!r.br)r.w=Math.round(r.w*1.3*10)/10;
   {const br=m.roads.find(r=>r.br);if(br){const x1=br.p[0]/10,z1=br.p[1]/10,x2=br.p[br.p.length-2]/10,z2=br.p[br.p.length-1]/10;
     // as van de brug: richting van de aansluitende weg
     let ux=x2-x1,uz=z2-z1;for(const r of m.roads)if(r!==br&&r.c&&r.n===br.n){const n=r.p.length;for(const [i,j] of [[0,2],[n-2,n-4]]){const ax=r.p[i]/10,az=r.p[i+1]/10;if(Math.hypot(ax-x1,az-z1)<.5||Math.hypot(ax-x2,az-z2)<.5){const bx=r.p[j]/10,bz=r.p[j+1]/10,L=Math.hypot(ax-bx,az-bz);if(L>20){const sgn=Math.sign((ax-bx)*(x2-x1)+(az-bz)*(z2-z1))||1;ux+=(ax-bx)/L*sgn*30;uz+=(az-bz)/L*sgn*30}}}}
-    const L=Math.hypot(ux,uz);BRG={cx:(x1+x2)/2,cz:(z1+z2)/2,ux:ux/L,uz:uz/L,hw:SWE(br.w)+.25,span:15,ramp:46,h:5.2,w:br.w};
+    const L=Math.hypot(ux,uz);const BL=Math.hypot(x2-x1,z2-z1);BRG={cx:(x1+x2)/2,cz:(z1+z2)/2,ux:ux/L,uz:uz/L,hw:SWE(br.w)+.25,span:Math.max(15,BL/2-8),ramp:46,h:BL>60?7.5:5.2,w:br.w};
     // brugweg over de hele overspanning trekken, aansluitende wegen laten eindigen aan het landhoofd
     const B=BRG,ends=[[x1,z1],[x2,z2]].map(([x,z])=>{const sg=Math.sign((x-B.cx)*B.ux+(z-B.cz)*B.uz)||1;return{o:[Math.round(x*10),Math.round(z*10)],n:[Math.round((B.cx+B.ux*sg*(B.span+1))*10),Math.round((B.cz+B.uz*sg*(B.span+1))*10)]}});
     for(const r of m.roads)for(let i=0;i<r.p.length;i+=2)for(const e of ends)if(r.p[i]===e.o[0]&&r.p[i+1]===e.o[1]){r.p[i]=e.n[0];r.p[i+1]=e.n[1]}
@@ -516,7 +518,7 @@ const jEnd=e=>{if(e.pointerId!==jid)return;jid=null;inp.x=inp.y=0;joyB.style.dis
 $('touch').addEventListener('pointerup',jEnd);$('touch').addEventListener('pointercancel',jEnd);
 const hold=(id,on,off)=>{const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();b.classList.add('on');audio();on()});const up=()=>{b.classList.remove('on');off&&off()};b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('pointerleave',up);b.addEventListener('contextmenu',e=>e.preventDefault())};
 hold('bA',()=>act());hold('bB',()=>sprint=true,()=>sprint=false);hold('bF',()=>{fireHeld=true;fire()},()=>fireHeld=false);
-addEventListener('keydown',e=>{const k=e.key.toLowerCase();keys[k]=1;audio();if(busy)return;if(k==='e'||k==='enter')act();if(k===' '||k==='f'){fireHeld=true;fire()}if(k==='shift')sprint=true;if(k==='r')cycleW()});
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();keys[k]=1;audio();if(busy)return;if(k==='e'||k==='enter')act();if(k==='f'||k===' '&&!P.car){fireHeld=true;fire()}if(k==='shift')sprint=true;if(k==='r')cycleW()});
 addEventListener('keyup',e=>{const k=e.key.toLowerCase();keys[k]=0;if(k==='shift')sprint=false;if(k===' '||k==='f')fireHeld=false});
 $('wpn').addEventListener('click',()=>cycleW());
 
@@ -774,10 +776,10 @@ function leaveCar(silent){
 function driveCar(dt){
   const c=P.car,K=vkOf(c),thr=-inp.y,st=inp.x,top=(sprint?K.top*1.5:K.top)*chVsp()*(1+.06*S.up.car)*(1+.08*((S.ow&&S.ow.vup&&S.ow.vup[c.kind||'car'])||0));
   if(thr>.15)c.speed+=Math.min(top*thr-c.speed,K.acc*dt*thr);else if(thr<-.15){c.speed=c.speed>.5?c.speed-22*dt:Math.max(-6,c.speed-8*dt)}else c.speed*=Math.pow(.45,dt);
-  if(Math.abs(st)>.1)c.a+=st*K.turn*(1+Math.min(1.4,Math.abs(c.speed)/7))*dt*Math.min(1,Math.abs(c.speed)/2.5+.15)*(c.speed<0?-1:1);
-  const nx=c.x+Math.cos(c.a)*c.speed*dt,nz=c.z+Math.sin(c.a)*c.speed*dt;
+  const va=owSteer(c,K,st,dt);
+  const nx=c.x+Math.cos(va)*c.speed*dt,nz=c.z+Math.sin(va)*c.speed*dt;
   const fr=K.two?0:(c.speed<0?-1.4:1.4),hit=blocked(nx,nz,K.r)||(fr&&blocked(nx+Math.cos(c.a)*fr,nz+Math.sin(c.a)*fr,.75)),was=blocked(c.x,c.z,K.r);
-  if(hit&&!was){if(Math.abs(c.speed)>8){bang(.4,.3);toast('Boem!',true);owCrash(c,Math.abs(c.speed))}c.speed*=-.3}else if(hit){const f=freeNear(c.x,c.z,1);c.x+=(f.x-c.x)*.25;c.z+=(f.z-c.z)*.25;c.speed*=.5}else{c.x=nx;c.z=nz}
+  if(hit&&!was){owDriftCrash();c.va=c.a;if(Math.abs(c.speed)>8){bang(.4,.3);toast('Boem!',true);owCrash(c,Math.abs(c.speed))}c.speed*=-.3}else if(hit){const f=freeNear(c.x,c.z,1);c.x+=(f.x-c.x)*.25;c.z+=(f.z-c.z)*.25;c.speed*=.5}else{c.x=nx;c.z=nz}
   carBump(c);c.rx=c.x;c.rz=c.z;P.x=c.x;P.z=c.z;P.a=c.a;
   if(Math.abs(c.speed)>2.5)for(const k of cops)if(k.mode!=='dead'&&!(k.hitT>0)&&Math.hypot(k.x-c.x,k.z-c.z)<2.2)owCopHit(c,k);
   if(Math.abs(c.speed)>4&&!onAsph(c.x,c.z))scare(c.x,c.z,10);
@@ -1516,7 +1518,7 @@ function start(){
   makeTrail();
 }
 hud();sndUi();
-fetch('../geel3d.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(async m=>{
+fetch('geel3d_ow.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(async m=>{
   $('loadT').textContent='Straten en gebouwen plaatsen…';
   try{await document.fonts.ready}catch(e){}
   await new Promise(r=>setTimeout(r,30));

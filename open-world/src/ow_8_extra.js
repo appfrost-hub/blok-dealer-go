@@ -79,7 +79,7 @@ function padTick2(gp,b,pr){const m=padMenu();
   if(busy)return true;
   if(pr(10))L3RUN=!L3RUN;const mv=Math.hypot(gp.axes[0]||0,gp.axes[1]||0)>.25;if(!mv&&!P.car)L3RUN=false;
   sprint=P.car?(b(5)||b(1)):(b(1)||b(5)||L3RUN);
-  if(pr(0))act();if(pr(3))act();
+  if(P.car){DR.on=b(0)}else if(pr(0))act();if(pr(3))act();
   if(pr(2)||(!P.car&&pr(7))){fireHeld=true;fire()}if(!b(2)&&!(!P.car&&b(7)))fireHeld=false;
   if(pr(4))cycleW();if(pr(12))phoneOpen();if(pr(14)||pr(8))bigOpen();if(pr(15)&&(P.car||owEar()))$('owRadio').click();
   if(pr(13)){const g=owGad();if(g.watch){GADT=0;toast('⌚ '+hhmm(S.ow.hour)+' · '+DAYN[owDow()])}else toast(hhmm(S.ow.hour))}

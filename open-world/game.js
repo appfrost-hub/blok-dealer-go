@@ -89,8 +89,8 @@ function geo(p,c,u){const g=new THREE.BufferGeometry();g.setAttribute('position'
 function canvasTex(w,h,fn){const c=document.createElement('canvas');c.width=w;c.height=h;fn(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.anisotropy=4;return t}
 
 // ================= wereld
-let HALF=1000,M=null,EXT=null,BB=[-1000,-1000,1000,1000],BRG=null,WG=new Map();
-const inW=(x,z,m)=>(Math.abs(x)<HALF-m&&Math.abs(z)<HALF-m)||(EXT&&x>EXT[0]&&x<EXT[2]-m&&z>EXT[1]+m&&z<EXT[3]-m);
+let HALF=1000,M=null,EXT=null,EXTS=[],BB=[-1000,-1000,1000,1000],BRG=null,WG=new Map();
+const inW=(x,z,m)=>(Math.abs(x)<HALF-m&&Math.abs(z)<HALF-m)||(EXT&&x>EXT[0]&&x<EXT[2]-m&&z>EXT[1]+m&&z<EXT[3]-m)||EXTS.some(r=>x>r[0]+m&&x<r[2]-m&&z>r[1]+m&&z<r[3]-m);
 // brug (fly-over): hoogte langs de as, 0 buiten de brug
 function bh(x,z){const B=BRG;if(!B)return 0;const dx=x-B.cx,dz=z-B.cz,l=-dx*B.uz+dz*B.ux;if(Math.abs(l)>B.hw)return 0;const a=Math.abs(dx*B.ux+dz*B.uz);if(a>=B.span+B.ramp)return 0;if(a<=B.span)return B.h;const f=1-(a-B.span)/B.ramp;return B.h*f*f*(3-2*f)}
 const onBr=(x,z)=>bh(x,z)>.12;
@@ -156,10 +156,12 @@ function toward(e,tx,tz,speed,dt,r=.45){
 const lampPos=[],WINMATS=[],LAMPS={};let ASPH=null;
 function buildWorld(m){
   M=m;HALF=m.half;if(m.ext){EXT=m.ext.map(v=>v/10);BB=[-HALF,Math.min(-HALF,EXT[1]),Math.max(HALF,EXT[2]),Math.max(HALF,EXT[3])]}else BB=[-HALF,-HALF,HALF,HALF];
+  EXTS=(m.ext2||[]).map(r=>r.map(v=>v/10));for(const r of EXTS){BB[0]=Math.min(BB[0],r[0]);BB[1]=Math.min(BB[1],r[1]);BB[2]=Math.max(BB[2],r[2]);BB[3]=Math.max(BB[3],r[3])}
+  for(const r of m.roads)if(r.c&&!r.br)r.w=Math.round(r.w*1.3*10)/10;
   {const br=m.roads.find(r=>r.br);if(br){const x1=br.p[0]/10,z1=br.p[1]/10,x2=br.p[br.p.length-2]/10,z2=br.p[br.p.length-1]/10;
     // as van de brug: richting van de aansluitende weg
     let ux=x2-x1,uz=z2-z1;for(const r of m.roads)if(r!==br&&r.c&&r.n===br.n){const n=r.p.length;for(const [i,j] of [[0,2],[n-2,n-4]]){const ax=r.p[i]/10,az=r.p[i+1]/10;if(Math.hypot(ax-x1,az-z1)<.5||Math.hypot(ax-x2,az-z2)<.5){const bx=r.p[j]/10,bz=r.p[j+1]/10,L=Math.hypot(ax-bx,az-bz);if(L>20){const sgn=Math.sign((ax-bx)*(x2-x1)+(az-bz)*(z2-z1))||1;ux+=(ax-bx)/L*sgn*30;uz+=(az-bz)/L*sgn*30}}}}
-    const L=Math.hypot(ux,uz);BRG={cx:(x1+x2)/2,cz:(z1+z2)/2,ux:ux/L,uz:uz/L,hw:SWE(br.w)+.25,span:15,ramp:46,h:5.2,w:br.w};
+    const L=Math.hypot(ux,uz);const BL=Math.hypot(x2-x1,z2-z1);BRG={cx:(x1+x2)/2,cz:(z1+z2)/2,ux:ux/L,uz:uz/L,hw:SWE(br.w)+.25,span:Math.max(15,BL/2-8),ramp:46,h:BL>60?7.5:5.2,w:br.w};
     // brugweg over de hele overspanning trekken, aansluitende wegen laten eindigen aan het landhoofd
     const B=BRG,ends=[[x1,z1],[x2,z2]].map(([x,z])=>{const sg=Math.sign((x-B.cx)*B.ux+(z-B.cz)*B.uz)||1;return{o:[Math.round(x*10),Math.round(z*10)],n:[Math.round((B.cx+B.ux*sg*(B.span+1))*10),Math.round((B.cz+B.uz*sg*(B.span+1))*10)]}});
     for(const r of m.roads)for(let i=0;i<r.p.length;i+=2)for(const e of ends)if(r.p[i]===e.o[0]&&r.p[i+1]===e.o[1]){r.p[i]=e.n[0];r.p[i+1]=e.n[1]}
@@ -516,7 +518,7 @@ const jEnd=e=>{if(e.pointerId!==jid)return;jid=null;inp.x=inp.y=0;joyB.style.dis
 $('touch').addEventListener('pointerup',jEnd);$('touch').addEventListener('pointercancel',jEnd);
 const hold=(id,on,off)=>{const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();b.classList.add('on');audio();on()});const up=()=>{b.classList.remove('on');off&&off()};b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('pointerleave',up);b.addEventListener('contextmenu',e=>e.preventDefault())};
 hold('bA',()=>act());hold('bB',()=>sprint=true,()=>sprint=false);hold('bF',()=>{fireHeld=true;fire()},()=>fireHeld=false);
-addEventListener('keydown',e=>{const k=e.key.toLowerCase();keys[k]=1;audio();if(busy)return;if(k==='e'||k==='enter')act();if(k===' '||k==='f'){fireHeld=true;fire()}if(k==='shift')sprint=true;if(k==='r')cycleW()});
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();keys[k]=1;audio();if(busy)return;if(k==='e'||k==='enter')act();if(k==='f'||k===' '&&!P.car){fireHeld=true;fire()}if(k==='shift')sprint=true;if(k==='r')cycleW()});
 addEventListener('keyup',e=>{const k=e.key.toLowerCase();keys[k]=0;if(k==='shift')sprint=false;if(k===' '||k==='f')fireHeld=false});
 $('wpn').addEventListener('click',()=>cycleW());
 
@@ -774,10 +776,10 @@ function leaveCar(silent){
 function driveCar(dt){
   const c=P.car,K=vkOf(c),thr=-inp.y,st=inp.x,top=(sprint?K.top*1.5:K.top)*chVsp()*(1+.06*S.up.car)*(1+.08*((S.ow&&S.ow.vup&&S.ow.vup[c.kind||'car'])||0));
   if(thr>.15)c.speed+=Math.min(top*thr-c.speed,K.acc*dt*thr);else if(thr<-.15){c.speed=c.speed>.5?c.speed-22*dt:Math.max(-6,c.speed-8*dt)}else c.speed*=Math.pow(.45,dt);
-  if(Math.abs(st)>.1)c.a+=st*K.turn*(1+Math.min(1.4,Math.abs(c.speed)/7))*dt*Math.min(1,Math.abs(c.speed)/2.5+.15)*(c.speed<0?-1:1);
-  const nx=c.x+Math.cos(c.a)*c.speed*dt,nz=c.z+Math.sin(c.a)*c.speed*dt;
+  const va=owSteer(c,K,st,dt);
+  const nx=c.x+Math.cos(va)*c.speed*dt,nz=c.z+Math.sin(va)*c.speed*dt;
   const fr=K.two?0:(c.speed<0?-1.4:1.4),hit=blocked(nx,nz,K.r)||(fr&&blocked(nx+Math.cos(c.a)*fr,nz+Math.sin(c.a)*fr,.75)),was=blocked(c.x,c.z,K.r);
-  if(hit&&!was){if(Math.abs(c.speed)>8){bang(.4,.3);toast('Boem!',true);owCrash(c,Math.abs(c.speed))}c.speed*=-.3}else if(hit){const f=freeNear(c.x,c.z,1);c.x+=(f.x-c.x)*.25;c.z+=(f.z-c.z)*.25;c.speed*=.5}else{c.x=nx;c.z=nz}
+  if(hit&&!was){owDriftCrash();c.va=c.a;if(Math.abs(c.speed)>8){bang(.4,.3);toast('Boem!',true);owCrash(c,Math.abs(c.speed))}c.speed*=-.3}else if(hit){const f=freeNear(c.x,c.z,1);c.x+=(f.x-c.x)*.25;c.z+=(f.z-c.z)*.25;c.speed*=.5}else{c.x=nx;c.z=nz}
   carBump(c);c.rx=c.x;c.rz=c.z;P.x=c.x;P.z=c.z;P.a=c.a;
   if(Math.abs(c.speed)>2.5)for(const k of cops)if(k.mode!=='dead'&&!(k.hitT>0)&&Math.hypot(k.x-c.x,k.z-c.z)<2.2)owCopHit(c,k);
   if(Math.abs(c.speed)>4&&!onAsph(c.x,c.z))scare(c.x,c.z,10);
@@ -1516,7 +1518,7 @@ function start(){
   makeTrail();
 }
 hud();sndUi();
-fetch('../geel3d.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(async m=>{
+fetch('geel3d_ow.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}).then(async m=>{
   $('loadT').textContent='Straten en gebouwen plaatsen…';
   try{await document.fonts.ready}catch(e){}
   await new Promise(r=>setTimeout(r,30));
@@ -1718,7 +1720,7 @@ function digMesh(){const g=tractorMesh('#e8a020');const arm=new THREE.Mesh(new T
 function spawnVeh(kind,p,a=0,opt={}){const q=L(p);const mk={car:()=>carMesh(opt.col||pick(CARC)),police:()=>carMesh('#fff',true),brommer:()=>brommerMesh(opt.col),fiets:fietsMesh,van:()=>vanMesh(opt.col,opt.txt),tractor:()=>tractorMesh(opt.col),sport:()=>carMesh(opt.col||'#d81b60'),dig:digMesh}[kind]||(()=>carMesh(pick(CARC)));
   const c={x:q.x,z:q.z,rx:q.x,rz:q.z,a,w:null,speed:0,driver:false,ph:0,kind:kind==='dig'?'tractor':kind,state:'parked',park:1e9,g:mk(),...opt};if(kind==='police'){c.police=1}cars.push(c);return c}
 function removeVeh(c){if(!c)return;if(P.car===c)leaveCar(true);scene.remove(c.g);const i=cars.indexOf(c);if(i>=0)cars.splice(i,1);if(c.spot){c.spot.occ=null;c.spot=null}}
-function owEnteredCar(c){const K=vkOf(c);if(K.two){P.g.visible=true}if(c.owned)S.ow.ride=c.kind;MS.onEnter&&MS.onEnter(c);$('owRadio').style.display=K.two?'none':'block'}
+function owEnteredCar(c){const K=vkOf(c);c.va=c.a;if(K.two){P.g.visible=true}if(c.owned)S.ow.ride=c.kind;MS.onEnter&&MS.onEnter(c);$('owRadio').style.display=K.two?'none':'block'}
 function owCrash(c,sp){const K=vkOf(c);if(K.two&&sp>(c.kind==='fiets'?9:14)){leaveCar(true);hurt(sp>15?14:8);toast(c.kind==='fiets'?'Gevallen! Au, mijn knie.':'Van je brommer gevlogen!',true)}if(c.misV&&MS.vdmg!==undefined){MS.vdmg+=sp}}
 // geparkeerde voertuigen van de speler of van een missie nooit wegtoveren
 function vehOwnedFix(){for(const c of cars)if((c.owned||c.misV)&&c!==P.car){c.driver=false;c.state='parked';c.park=1e9}}
@@ -2079,7 +2081,7 @@ function titleGo(nw){TITLE.on=false;$('owTitle').classList.remove('on');document
   if(nw){S.ow=owDef();S.tut=99;S.coins=20;const q=freeNear(LOC.stationsplein.x,LOC.stationsplein.z,1);P.x=q.x;P.z=q.z}else if(S.ow.pos){const q=freeNear(S.ow.pos[0],S.ow.pos[1]);P.x=q.x;P.z=q.z}
   scene.remove(P.g);P.g=hero();silhouette(P.g);if(P.car)leaveCar(true);owWorldSync();resume();hud();wpnUi();tutUi();camYaw=P.a||camYaw;
   if(nw)setTimeout(()=>misStart('m0'),400);else{toast('Welkom terug in Geel. Dag '+S.ow.day+'.');if(S.ow.ride&&S.ow.owned[S.ow.ride])setTimeout(()=>{if(!MS.id)callVehicle(S.ow.ride)},800)}save()}
-function helpBox(back){const el=$('owTitle').classList.contains('on')?null:1;const html=`<h2>HOE SPEEL JE?</h2><p><b>Lopen:</b> joystick links, of WASD/ZQSD. <b>Sprinten:</b> Shift of de sprintknop.</p><p><b>Actie (A):</b> praten, instappen, deuren, missies starten. Toets E of Enter.</p><p><b>Schieten/slaan:</b> spatie of F. Zonder wapen sla je met je vuisten. <b>Wapen wisselen:</b> R.</p><p><b>Telefoon:</b> T of de 📱-knop: berichten, Geelgram, missies, voertuig oproepen, taxi. <b>Kaart:</b> M of tik op de minikaart. <b>Radio:</b> G in een auto. <b>Pauze:</b> Esc, P of ☰.</p><p><b>Controller (PS / Xbox):</b> linkerstick = lopen/sturen, rechterstick = camera. ✕/A = actie, △/Y = in- en uitstappen, □/X of R2/RT = schieten, ○/B ingedrukt houden of L3 klikken = sprinten. In een voertuig: R2/RT gas, L2/LT rem, R1/RB of ○/B turbo. L1/LB = wapen wisselen. Pijltjes: ↑ telefoon, ← kaart, → radio, ↓ klok. Options/Menu = pauze, Share/View = kaart. In menu's en de telefoon: pijltjes kiezen, ✕/A bevestigen, ○/B terug.</p><p><b>Verhaal:</b> gele zuilen met een ster = hoofdmissie, groene met Z = zijmissie. Opslaan doe je in Frituur Moeke of via de telefoon. <b>Cheats:</b> in het pauzemenu.</p><p><b>Politie:</b> 1 ster = deal gezien; uit de cirkels blijven en 3 minuten wachten. Bij 2+ sterren zoekt de politie je: verdwijn uit het zicht, verander van kleren of ga binnen.</p><div class="col"><button class="btn" id="hbX">Terug</button></div>`;
+function helpBox(back){const el=$('owTitle').classList.contains('on')?null:1;const html=`<h2>HOE SPEEL JE?</h2><p><b>Lopen:</b> joystick links, of WASD/ZQSD. <b>Sprinten:</b> Shift of de sprintknop.</p><p><b>Actie (A):</b> praten, instappen, deuren, missies starten. Toets E of Enter.</p><p><b>Schieten/slaan:</b> spatie of F. Zonder wapen sla je met je vuisten. <b>Wapen wisselen:</b> R.</p><p><b>Telefoon:</b> T of de 📱-knop: berichten, Geelgram, missies, voertuig oproepen, taxi. <b>Kaart:</b> M of tik op de minikaart. <b>Radio:</b> G in een auto. <b>Pauze:</b> Esc, P of ☰.</p><p><b>Controller (PS / Xbox):</b> linkerstick = lopen/sturen, rechterstick = camera. ✕/A = actie, △/Y = in- en uitstappen, □/X of R2/RT = schieten, ○/B ingedrukt houden of L3 klikken = sprinten. In een voertuig: R2/RT gas, L2/LT rem, R1/RB of ○/B turbo, ✕/A ingedrukt houden = driften (spatie op het toetsenbord, DRIFT-knop op de gsm). Een lange drift (3 s of meer) geeft 1 respect. L1/LB = wapen wisselen. Pijltjes: ↑ telefoon, ← kaart, → radio, ↓ klok. Options/Menu = pauze, Share/View = kaart. In menu's en de telefoon: pijltjes kiezen, ✕/A bevestigen, ○/B terug.</p><p><b>Verhaal:</b> gele zuilen met een ster = hoofdmissie, groene met Z = zijmissie. Opslaan doe je in Frituur Moeke of via de telefoon. <b>Cheats:</b> in het pauzemenu.</p><p><b>Politie:</b> 1 ster = deal gezien; uit de cirkels blijven en 3 minuten wachten. Bij 2+ sterren zoekt de politie je: verdwijn uit het zicht, verander van kleren of ga binnen.</p><div class="col"><button class="btn" id="hbX">Terug</button></div>`;
   if($('owTitle').classList.contains('on')){$('owTitle').innerHTML=`<div class="bx" style="background:#1f1829;border:4px solid #3d3050;padding:14px;max-height:84dvh;overflow:auto;width:min(520px,100%)">${html}</div><div></div>`;$('hbX').onclick=back}else{owBox(html);$('hbX').onclick=()=>{owBoxClose();back&&back()}}}
 function settingsBox(back){const inT=$('owTitle').classList.contains('on');const sel=(id,v,opts)=>`<select id="${id}">${opts.map(([k,n])=>`<option value="${k}" ${String(v)===String(k)?'selected':''}>${n}</option>`).join('')}</select>`;
   const html=`<h2>INSTELLINGEN</h2><p>Beeldkwaliteit ${sel('seQ',OWS.q,[['low','Laag (snel)'],['mid','Normaal'],['high','Hoog']])}</p><p>Stemmen ${sel('seV',OWS.vox,[[1,'Aan'],[0,'Uit']])}</p><p>Weer ${sel('seW',OWS.wx,[[1,'Wisselend'],[0,'Altijd droog']])}</p><p>Zichtafstand ${sel('seZ',OWS.vd,[[1,'Kort (snelst)'],[1.5,'Normaal'],[2,'Ver'],[2.6,'Heel ver (zware gsm nodig)']])}</p><p>Dagsnelheid ${sel('seD',OWS.spd,[[.5,'Traag (dag = 96 min)'],[1,'Normaal (dag = 48 min)'],[2,'Snel (dag = 24 min)']])}</p><p class="muted">Muziek en geluid regel je met de balk onderaan het scherm.</p><div class="col"><button class="btn" id="seOk">Klaar</button><button class="btn ghost red" id="seDel">Alle bewaarplekken wissen</button></div>`;
@@ -2208,7 +2210,7 @@ function owUpdate(dt,t){owTime(dt);padTick();misTick(dt);enemyTick(dt);polTick(d
   owT2-=dt;if(owT2<=0){owT2=1;vehOwnedFix();const key=MS.id?'-':Object.keys(MIS).filter(k=>misAvailable(k)&&(!MIS[k].side||!MIS[k].rep)).join(',')+'|'+MAIN.find(k=>!S.ow.done[k]);if(key!==giverKey){giverKey=key;giverMarks()}
     if(STALLS&&STALLS.mkt)STALLS.mkt.visible=owDow()===2&&S.ow.hour>7&&S.ow.hour<13;
     if(BRG&&!S.ow.f.egg_mid&&S.ow.hour<.25&&onBr(P.x,P.z)&&!MS.id){S.ow.f.egg_mid=1;say([['???','...'],['Stem uit de Nete','Twaalf slagen... nog niet. Nog niet, Vervloet.'],['Robke','Wie zei dat?! ...Ik moet minder frieten eten voor het slapengaan.']]);owGram('Robke','Iemand anders ook stemmen gehoord om middernacht op de fly-over? Vraag voor een vriend.')}}
-  owNavTick(dt);gadTick(dt);owUnstuck(dt);owCopAnim(dt);
+  owNavTick(dt);gadTick(dt);driftUi();owUnstuck(dt);owCopAnim(dt);
   OBJT-=dt;if(OBJT<=0){OBJT=MS.id?.2:.5;objUi()}if(WHEEL)WHEEL.rotation.z+=dt*.12;
   if(GNOME){const gx=GNOME.position.x,gz=GNOME.position.z,d=Math.hypot(P.x-gx,P.z-gz);if(d>60){GNOME.position.set(P.x-2,0,P.z-2)}else if(d>2.2&&!P.car){GNOME.position.x+=(P.x-gx)/d*dt*3.4;GNOME.position.z+=(P.z-gz)/d*dt*3.4;GNOME.rotation.y=Math.atan2(P.x-gx,P.z-gz)}GNOME.position.y=gy(GNOME.position.x,GNOME.position.z)}
   if(SEPPE.g)animH(SEPPE.g,t,false)}
@@ -2682,13 +2684,51 @@ function padTick2(gp,b,pr){const m=padMenu();
   if(busy)return true;
   if(pr(10))L3RUN=!L3RUN;const mv=Math.hypot(gp.axes[0]||0,gp.axes[1]||0)>.25;if(!mv&&!P.car)L3RUN=false;
   sprint=P.car?(b(5)||b(1)):(b(1)||b(5)||L3RUN);
-  if(pr(0))act();if(pr(3))act();
+  if(P.car){DR.on=b(0)}else if(pr(0))act();if(pr(3))act();
   if(pr(2)||(!P.car&&pr(7))){fireHeld=true;fire()}if(!b(2)&&!(!P.car&&b(7)))fireHeld=false;
   if(pr(4))cycleW();if(pr(12))phoneOpen();if(pr(14)||pr(8))bigOpen();if(pr(15)&&(P.car||owEar()))$('owRadio').click();
   if(pr(13)){const g=owGad();if(g.watch){GADT=0;toast('⌚ '+hhmm(S.ow.hour)+' · '+DAYN[owDow()])}else toast(hhmm(S.ow.hour))}
   const rx=gp.axes[2]||0;if(Math.abs(rx)>.2)camYaw+=rx*.05;
   return true}
 {const st=document.createElement('style');st.textContent='.padf{outline:4px solid #2ee6ff!important;outline-offset:2px}';document.head.appendChild(st)}
+
+// ================= OPEN WERELD: rijden en driften met punten
+// Sturen: de auto heeft een richting (c.a) en een rijrichting (c.va). Gewoon rijden = veel grip (strak door de bocht).
+// Driften (✕/A op de controller, spatie op het toetsenbord, DRIFT-knop op de gsm): weinig grip, de auto glijdt zijwaarts.
+const DR={on:false,pts:0,t:0,calm:0,el:null};
+function owSteer(c,K,st,dt){
+  const sp=Math.abs(c.speed),two=!!K.two;if(c.va===undefined)c.va=c.a;
+  const drift=DR.on&&!two&&sp>6;
+  // sturen: rustiger bij hoge snelheid, wel genoeg om strak een bocht te nemen
+  let rate=K.turn*(1+Math.min(.7,sp/12))*Math.min(1,sp/2.5+.15);if(drift)rate*=1.75;
+  if(Math.abs(st)>.08)c.a+=st*rate*dt*(c.speed<0?-1:1);
+  // grip: rijrichting volgt de neus van de auto
+  let slip=((c.a-c.va)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI;
+  if(c.speed<0){c.va=c.a;slip=0}
+  const grip=drift?1.4:(two?14:10);c.va+=slip*Math.min(1,grip*dt);
+  if(Math.abs(slip)>1.35)c.va=c.a-Math.sign(slip)*1.35; // niet helemaal rondtollen
+  if(drift)c.speed*=Math.pow(.86,dt); // driften kost wat snelheid
+  driftScore(c,Math.abs(slip),sp,dt);
+  return c.va}
+function driftScore(c,slip,sp,dt){
+  if(!DR.el){DR.el=document.createElement('div');DR.el.id='owDrift';DR.el.style.cssText='position:fixed;z-index:4;left:50%;top:calc(max(8px,env(safe-area-inset-top)) + 70px);transform:translateX(-50%);font:16px var(--px);color:#ffcf3f;text-shadow:0 3px 0 #000;pointer-events:none;display:none;text-align:center';document.body.appendChild(DR.el)}
+  if(slip>.22&&sp>6){DR.t+=dt;DR.calm=0;const mul=1+Math.floor(DR.t/2);DR.pts+=slip*sp*dt*6*mul;
+    const h=`DRIFT ${Math.round(DR.pts)}<br><span style="font-size:11px">×${mul}${DR.t>=3?' · LANGE DRIFT!':''}</span>`;if(DR.el.dataset.h!==h){DR.el.dataset.h=h;DR.el.innerHTML=h}DR.el.style.display='block'}
+  else if(DR.t>0){DR.calm+=dt;if(DR.calm>.7||sp<4)driftEnd(false)}}
+function driftEnd(lost){if(DR.t<=0)return;const pts=Math.round(DR.pts),long=DR.t>=3;DR.t=0;DR.pts=0;DR.calm=0;
+  if(DR.el){DR.el.style.display='none';DR.el.dataset.h=''}
+  if(lost){if(pts>40)toast('Drift verloren! ('+pts+' punten weg)',true);return}
+  if(pts<40)return;const o=S.ow;o.driftTot=(o.driftTot||0)+pts;const best=pts>(o.driftBest||0);if(best)o.driftBest=pts;
+  if(long){S.rep+=1;hud();FX.level()}
+  toast(`Drift: ${pts} punten${long?' · +1 respect':''}${best?' · NIEUW RECORD!':''}`)}
+// bij een botsing tijdens een drift ben je de punten kwijt
+function owDriftCrash(){if(DR.t>0)driftEnd(true)}
+// bediening
+addEventListener('keydown',e=>{if(e.key===' '&&P.car){DR.on=true;e.preventDefault()}});
+addEventListener('keyup',e=>{if(e.key===' ')DR.on=false});
+{const a=$('bA');if(a){const b=document.createElement('button');b.className='gb';b.id='bD';b.textContent='DRIFT';b.style.cssText='right:4px;bottom:146px;width:70px;height:56px;border-radius:14px;font-size:13px;background:#1e88e5;display:none';a.parentNode.appendChild(b);
+  const on=e=>{e.preventDefault();DR.on=true;b.classList.add('on')},off=()=>{DR.on=false;b.classList.remove('on')};b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('pointerleave',off)}}
+function driftUi(){const b=$('bD');if(!b)return;const show=!!(P.car&&!vkOf(P.car).two&&!busy);if((b.style.display!=='none')!==show)b.style.display=show?'block':'none';if(!P.car){DR.on=DR.on&&false;if(DR.t>0)driftEnd(false)}}
 
 requestAnimationFrame(tick);
 }
