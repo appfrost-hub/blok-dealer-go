@@ -1,0 +1,30 @@
+name: Bassment-muziek voor de game
+# Haalt elke 3 uur de gegevens van Bassment op en zet een kleine lijst speelbare nummers
+# op de tak bassment-data (Bandcamp-afspeellinks verlopen na ongeveer een dag).
+on:
+  schedule:
+    - cron: '41 */3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: bassment
+  cancel-in-progress: true
+jobs:
+  lijst:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Lijst maken
+        run: python3 open-world/tools/bassment.py https://raw.githubusercontent.com/bassmentapp/bassment/main/data.json /tmp/bassment.json
+      - name: Naar de tak bassment-data
+        run: |
+          mkdir /tmp/out && cd /tmp/out
+          git init -q -b bassment-data
+          cp /tmp/bassment.json .
+          git config user.name "github-actions[bot]"
+          git config user.email "41898732+github-actions[bot]@users.noreply.github.com"
+          git add bassment.json
+          git commit -q -m "Bassment-lijst $(date -u +%F\ %H:%M)"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" bassment-data

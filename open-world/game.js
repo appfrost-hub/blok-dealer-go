@@ -660,7 +660,7 @@ function ambTick(){
   const dK=keb?Math.hypot(keb.x-P.x,keb.z-P.z):1e9,dS=shop?Math.hypot(shop.x-P.x,shop.z-P.z):1e9,jail=$('dead').classList.contains('on');
   const ins=P.car||jail?'':P.in||'';
   insideAt=ins;
-  musTick(jail||TITLE.on?null:P.car&&!vkOf(P.car).two?radioCat():owEar()&&!P.in?radioCat():P.car?null:ins==='keb'?'arab':ins==='shop'?'reggae':null);
+  musTick(owBass(jail||TITLE.on?null:P.car&&!vkOf(P.car).two?radioCat():owEar()&&!P.in?radioCat():P.car?null:ins==='keb'?'arab':ins==='shop'?'reggae':null));
   const f=jail?0:ins?.18:P.car?.35:1,T=AC.currentTime;
   let nt=0;for(const t of TREES){if(Math.abs(t[0]-P.x)<32&&Math.abs(t[1]-P.z)<32)nt++}
   let dn=1e9;for(const c of cars){if(c===P.car||Math.abs(c.speed||0)<1)continue;const d=Math.hypot(c.x-P.x,c.z-P.z);if(d<dn)dn=d}
@@ -1975,13 +1975,14 @@ function phoneClose(){$('owPhone').classList.remove('on');resume()}
 $('owPhX').onclick=phoneClose;$('owPhoneB').onclick=()=>{if(busy&&!$('owPhone').classList.contains('on'))return;$('owPhone').classList.contains('on')?phoneClose():phoneOpen()};
 function phoneApp(a){const b=$('owPhB'),o=S.ow;$('owPhT').textContent=a==='home'?'GEELFOON · '+hhmm(o.hour):a.toUpperCase();
   const back='<button class="btn ghost" data-app="home" style="margin-top:0;margin-bottom:8px">← Terug</button>';
-  if(a==='home'){const apps=[['msg','💬','Berichten','#2a8a3a'],['gram','📸','Geelgram','#e05aa0'],['mis','⭐','Missies','#c8a040'],['map','🗺','Kaart','#2a5ad0'],['veh','🛵','Voertuig','#e65a19'],['taxi','🚕','Taxi','#c8a020'],['col','🍟','Verzameld','#7a3fa0'],['stats','📊','Stats','#3d3050'],['save','💾','Opslaan','#555c6e']];
+  if(a==='home'){const apps=[['msg','💬','Berichten','#2a8a3a'],['gram','📸','Geelgram','#e05aa0'],['mis','⭐','Missies','#c8a040'],['map','🗺','Kaart','#2a5ad0'],['veh','🛵','Voertuig','#e65a19'],['taxi','🚕','Taxi','#c8a020'],['col','🍟','Verzameld','#7a3fa0'],['stats','📊','Stats','#3d3050'],['save','💾','Opslaan','#555c6e'],['bass','🔊','Bassment','#111']];
     b.innerHTML=`<div class="apps">${apps.map(([k,i,n,c])=>`<div class="app" data-app="${k}" style="background:${c}"><span>${i}</span>${n}</div>`).join('')}</div><p class="small" style="font:17px var(--vt);color:#c3b6d4;margin-top:12px">Dag ${o.day} · ${DAYN[owDow()]} · ${hhmm(o.hour)}</p>`}
   else if(a==='msg')b.innerHTML=back+(o.msgs.map(m=>`<div class="msg"><b>${esc(m.from)} · dag ${m.d} ${m.h}</b>${esc(m.txt)}</div>`).join('')||'<p>Nog geen berichten.</p>');
   else if(a==='gram')b.innerHTML=back+(o.gram.map(g=>`<div class="post"><b>@${esc(g.who.replace(/\s/g,'').toLowerCase())}</b> ${esc(g.txt)}<small>♥ ${g.likes} · dag ${g.d}</small></div>`).join('')||'<p>Nog niets gepost in Geel.</p>');
   else if(a==='mis'){const list=Object.entries(MIS).filter(([k,m])=>!m.hidden);const main=MAIN.map(k=>[k,MIS[k]]),side=list.filter(([k,m])=>m.side);
     const row=([k,m])=>{const d=o.done[k],av=misAvailable(k);return `<div class="msg" style="${d?'opacity:.6':''}"><b>${m.side?'ZIJMISSIE':m.act===0?'PROLOOG':'AKTE '+m.act} ${d?'· ✓':av?'· beschikbaar':'· nog niet'}</b>${esc(m.t)}${av&&!d?`<br><small>Bij ${esc(typeof m.giver==='string'?LOCN[m.giver]||m.giver:'Al Medina')}</small>`:''}</div>`};
     b.innerHTML=back+`<p style="font:9px var(--px);color:#ffcf3f">HOOFDVERHAAL ${MAIN.filter(k=>o.done[k]).length}/${MAIN.length}</p>`+main.map(row).join('')+`<p style="font:9px var(--px);color:#ffcf3f;margin-top:12px">ZIJMISSIES ${side.filter(([k])=>o.done[k]).length}/${side.length}</p>`+side.map(row).join('')}
+  else if(a==='bass'){bassApp(b,back);return}
   else if(a==='map'){phoneClose();bigOpen();return}
   else if(a==='veh'){const ks=Object.keys(o.owned).filter(k=>o.owned[k]);b.innerHTML=back+(ks.length?ks.map(k=>`<button class="btn" data-veh="${k}" style="width:100%;margin-bottom:8px">${VK[k].n} oproepen${o.vup[k]?' ('+'★'.repeat(o.vup[k])+')':''}</button>`).join(''):'<p>Je hebt nog geen voertuigen. Koop er een bij Seppe\'s werkplaats.</p>')}
   else if(a==='taxi'){const dst=['frituur','markt','station','kerk','kleren','seppe','flyover','bos'];b.innerHTML=back+`<p style="font:18px var(--vt)">Taxi Lowie brengt u overal voor 15 munten. "Gordel aan, of ook niet."</p>`+dst.map(k=>`<button class="btn" data-taxi="${k}" style="width:100%;margin-bottom:8px">${esc(LOCN[k])}</button>`).join('')}
@@ -2768,6 +2769,49 @@ function owEngine(dt){if(!AC||!NOISE)return;if(!ENG)engBuild();const t=now(),c=P
   const slip=c.va===undefined?0:Math.abs(((c.a-c.va)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI);const sq=K.two?0:Math.max(0,Math.min(1,(slip-.18)*2))*Math.min(1,sp/10);
   E.ng.gain.setTargetAtTime(sq*.03,t,.06);E.nb.frequency.setTargetAtTime(1500+sp*30,t,.1)}
 function engPop(){const t=now(),s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=NOISE;f.type='lowpass';f.frequency.value=600;g.gain.setValueAtTime(.08,t);g.gain.exponentialRampToValueAtTime(.001,t+.12);s.connect(f).connect(g).connect(SFX);s.start(t,Math.random()*.5,.15)}
+
+// ================= OPEN WERELD: Bassment (de muziekapp van de speler) in de game
+// Radiozender "Bassment FM" (auto, oortjes) en een gsm-app die overal kan spelen (gsm-speaker).
+// Nummers: bassment.json, elke 3 uur vernieuwd door .github/workflows/bassment.yml (tak bassment-data); terugval = de kopie in open-world/.
+const BM={list:[],i:-1,hist:[],a:null,force:false,want:false,fails:0,last:'',loaded:false,url:'https://bassmentapp.github.io/Bassment/'};
+async function bmLoad(){if(BM.loaded)return BM.loaded;BM.loaded=(async()=>{
+  for(const u of ['https://raw.githubusercontent.com/appfrost-hub/blok-dealer-go/bassment-data/bassment.json?t='+Math.floor(Date.now()/6e5),'bassment.json']){
+    try{const r=await fetch(u,{cache:'no-store'});if(!r.ok)continue;const d=await r.json();const now=Date.now()/1000;BM.list=(d.n||[]).filter(x=>x.s&&(!x.e||x.e>now+120));if(BM.list.length)break}catch(e){}}})();return BM.loaded}
+function bmAudio(){if(BM.a)return BM.a;const a=BM.a=new Audio();a.preload='auto';
+  a.addEventListener('ended',()=>bmNext());a.addEventListener('error',()=>{if(!BM.want)return;if(++BM.fails<8)setTimeout(bmNext,300);else{BM.want=false;toast('Bassment: geen nummer kon spelen. Probeer later opnieuw.',true)}});
+  a.addEventListener('playing',()=>{BM.fails=0;bmBar()});return a}
+function bmPick(){const L=BM.list;if(!L.length)return -1;for(let k=0;k<20;k++){const i=Math.random()*L.length|0;if(L[i].l!==BM.last&&!BM.hist.includes(i))return i}return Math.random()*L.length|0}
+function bmPlay(i){const a=bmAudio(),x=BM.list[i];if(!x)return;if(BM.i>=0)BM.hist.push(BM.i);if(BM.hist.length>30)BM.hist.shift();BM.i=i;BM.last=x.l;a.src=x.s;bmVol();a.play().catch(()=>{});bmBar();if($('owPhone').classList.contains('on')&&BM.app)phoneApp('bass')}
+function bmNext(){const i=bmPick();if(i>=0)bmPlay(i)}
+function bmPrev(){const a=bmAudio();if(a.currentTime>5||!BM.hist.length){a.currentTime=0;return}const i=BM.hist.pop();BM.i=-1;bmPlay(i);BM.hist.pop()}
+function bmVol(){if(BM.a)BM.a.volume=SND.mus?Math.min(1,.95*SND.mv):0}
+function bmBar(){const x=BM.list[BM.i],el=$('nowP');if(!x||!el||!BM.want)return;el.innerHTML=`<b>♪ ${esc(x.t||'')}</b><span>${esc(x.a||'')}${x.l?' · '+esc(x.l):''} · via Bassment</span>`;el.classList.add('on')}
+// wordt elke 200 ms opgeroepen met de muziek die de game wil spelen; geeft terug wat de game zelf nog moet spelen
+function owBass(cat){const want=!BM.hold&&!TITLE.on&&!$('dead').classList.contains('on')&&(BM.force||cat==='bassment');
+  if(want&&!BM.loaded)bmLoad();
+  if(want!==BM.want){BM.want=want;const a=bmAudio();if(want){if(BM.i<0||!a.src)bmNext();else a.play().catch(()=>{});bmBar()}else{a.pause();const el=$('nowP');if(el&&/via Bassment/.test(el.innerHTML))el.classList.remove('on')}}
+  if(BM.want&&BM.list.length&&BM.i<0)bmNext();bmVol();
+  return BM.want?null:cat}
+function bassApp(b,back){BM.app=1;$('owPhT').textContent='BASSMENT';if(!BM.list.length)bmLoad().then(()=>{if(BM.app&&BM.list.length&&$('owPhone').classList.contains('on'))bassApp(b,back)});const x=BM.list[BM.i],lk=S.ow.bmLike||(S.ow.bmLike=[]),liked=x&&lk.some(y=>y.s===x.s);
+  b.innerHTML=back+`<div style="background:#f1efe8;color:#111;border:2px solid #000;padding:10px;font:16px var(--vt)">
+    <div style="font:11px var(--px);letter-spacing:1px">BASSMENT <span style="background:#c6ff3d;padding:0 4px">IN GEEL</span></div>
+    ${x?`${x.c?`<img src="${esc(x.c)}" alt="" onerror="this.style.display='none'" style="width:100%;aspect-ratio:1;object-fit:cover;border:2px solid #000;margin-top:8px">`:''}<div style="font:bold 20px var(--vt);margin-top:6px">${esc(x.t||'')}</div><div>${esc(x.a||'')}${x.l?' · '+esc(x.l):''}${x.y?' · '+esc(x.y):''}</div><div style="opacity:.7">${(x.g||[]).map(esc).join(' · ')}${x.b?' · '+x.b+' bpm':''}</div>`
+      :`<p>${BM.list.length?'Druk op afspelen voor een nummer uit Bassment.':'Bassment laden...'}</p>`}
+  </div>
+  <div class="col" style="margin-top:8px"><button class="btn" id="bmPP">${BM.want&&BM.a&&!BM.a.paused?'⏸ Pauze':'▶ Afspelen'}</button>
+  <button class="btn ghost" id="bmN">⏭ Volgende</button><button class="btn ghost" id="bmP">⏮ Vorige</button>
+  ${x?`<button class="btn ghost" id="bmL">${liked?'♥ Bewaard':'♡ Bewaren'}</button><button class="btn ghost" id="bmO">Pagina van het nummer openen</button>`:''}
+  <button class="btn ghost" id="bmA">Bassment-app openen</button></div>
+  <p style="font:15px var(--vt);color:#c3b6d4">Afspelen hier = via de gsm-speaker, overal. In een auto of met oortjes kies je ook de zender Bassment FM.</p>
+  ${lk.length?`<p style="font:9px var(--px);color:#ffcf3f">BEWAARD (${lk.length})</p>`+lk.slice(-15).reverse().map((y,i)=>`<button class="btn ghost" data-bml="${esc(y.s)}" style="width:100%;margin-bottom:6px;text-align:left">♥ ${esc(y.t||'')} · ${esc(y.a||'')}</button>`).join(''):''}`;
+  b.querySelectorAll('[data-app]').forEach(e=>e.onclick=()=>{BM.app=0;phoneApp(e.dataset.app)});
+  $('bmPP').onclick=()=>{audio();if(BM.want&&BM.a&&!BM.a.paused){BM.force=false;BM.hold=true}else{BM.force=true;BM.hold=false}setTimeout(()=>bassApp(b,back),250)};
+  $('bmN').onclick=()=>{audio();BM.hold=false;BM.force=BM.force||!BM.want;bmNext()};$('bmP').onclick=()=>{audio();bmPrev()};
+  if(x){$('bmL').onclick=()=>{if(liked)S.ow.bmLike=lk.filter(y=>y.s!==x.s);else lk.push({t:x.t,a:x.a,l:x.l,s:x.s,u:x.u,c:x.c});save();bassApp(b,back)};$('bmO').onclick=()=>window.open(x.u,'_blank')}
+  $('bmA').onclick=()=>window.open(BM.url,'_blank');
+  b.querySelectorAll('[data-bml]').forEach(e=>e.onclick=()=>{const y=lk.find(q=>q.s===e.dataset.bml);let i=BM.list.findIndex(q=>q.s===y.s||q.u===y.u);if(i<0){BM.list.push(y);i=BM.list.length-1}BM.force=true;BM.hold=false;bmPlay(i)})}
+$('owRadio').addEventListener('click',()=>{BM.hold=false});
+RADIO.splice(RADIO.length-1,0,{id:'bassment',n:'Bassment FM',cat:'bassment'});
 
 requestAnimationFrame(tick);
 }

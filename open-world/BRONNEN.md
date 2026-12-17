@@ -21,6 +21,8 @@ Alle personages, bedrijven en gebeurtenissen zijn verzonnen. De legende van de Z
 ## Geluiden (gedeeld met het originele spel, map `audio/`)
 - OpenGameArt.org, CC0 (publiek domein): "Park ambiences" (Thimras), "Fantozzi's footsteps" (Fantozzi), "Crowd shouting/speaking ambience" (StarNinjas), "Amb outside 1", "High traffic road sounds".
 
+- Bassment (eigen app van de maker, bassmentapp.github.io/Bassment): radiozender "Bassment FM" en de gsm-app spelen nummers uit de Bassment-gegevens. De muziek zelf staat niet in de game: ze wordt rechtstreeks gestreamd van Bandcamp, Internet Archive of Audius, met titel, artiest en label in beeld en een link naar de pagina van het nummer. Rechten blijven bij de artiesten en labels; alleen voor persoonlijk gebruik.
+
 ## Software en lettertypes
 - three.js r149, MIT-licentie.
 - Lettertypes Press Start 2P, VT323, Bungee en Rubik (Google Fonts), SIL Open Font License 1.1.

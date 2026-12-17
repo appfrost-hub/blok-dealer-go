@@ -660,7 +660,7 @@ function ambTick(){
   const dK=keb?Math.hypot(keb.x-P.x,keb.z-P.z):1e9,dS=shop?Math.hypot(shop.x-P.x,shop.z-P.z):1e9,jail=$('dead').classList.contains('on');
   const ins=P.car||jail?'':P.in||'';
   insideAt=ins;
-  musTick(jail||TITLE.on?null:P.car&&!vkOf(P.car).two?radioCat():owEar()&&!P.in?radioCat():P.car?null:ins==='keb'?'arab':ins==='shop'?'reggae':null);
+  musTick(owBass(jail||TITLE.on?null:P.car&&!vkOf(P.car).two?radioCat():owEar()&&!P.in?radioCat():P.car?null:ins==='keb'?'arab':ins==='shop'?'reggae':null));
   const f=jail?0:ins?.18:P.car?.35:1,T=AC.currentTime;
   let nt=0;for(const t of TREES){if(Math.abs(t[0]-P.x)<32&&Math.abs(t[1]-P.z)<32)nt++}
   let dn=1e9;for(const c of cars){if(c===P.car||Math.abs(c.speed||0)<1)continue;const d=Math.hypot(c.x-P.x,c.z-P.z);if(d<dn)dn=d}
