@@ -102,9 +102,20 @@ function polTick(dt,t){
   if(seen){POL.seen={x:P.x,z:P.z};POL.hide=0}else POL.hide+=dt;
   if(st>=2&&!inCircle()&&POL.hide>18+st*7){WANT.on=false;WANT.stars=0;WANT.out=0;for(const c of cops)if(c.mode==='chase'){c.mode='patrol';c.alert.visible=false;c.edge.material.color.set('#fff3a0');c.fill.material.color.set('#fff3a0');c.w=null}toast('Je bent ze kwijt. De politie stopt met zoeken.');ST('escapes');polReset();return}
   // politiewagens rijden naar waar je het laatst gezien bent
-  POL.carT-=dt;if(st>=1&&POL.carT<=0){POL.carT=4;for(const c of cars){if(!c.police||c===P.car||c.rb)continue;c.vmax=13+st;c.ign=1;c.driver=true;c.state='drive';const s=nearNode(c.x,c.z,c.a)||nearNode(c.x,c.z),g=nearNode(POL.seen.x,POL.seen.z);const r=s&&g&&astar(s,g);if(r){c.path=lanePts(r);c.pi=0}
-      if((!P.car||Math.abs(P.car.speed)<4)&&Math.hypot(c.x-P.x,c.z-P.z)<16&&!(c.outT>0)&&POL.extra.length<st*2+1){c.outT=12;c.speed=0;const e=polCop(c.x+Math.cos(c.a+1.57)*2.2,c.z+Math.sin(c.a+1.57)*2.2,st>=4);setChase(e);toast('Een agent stapt uit!')}}}
-  for(const c of cars)if(c.outT>0)c.outT-=dt;
+  POL.carT-=dt;if(st>=1&&POL.carT<=0){POL.carT=2.5;for(const c of cars){if(!c.police||c===P.car||c.rb)continue;c.vmax=13+st;c.ign=1;c.driver=true;c.state='drive';const s=nearNode(c.x,c.z,c.a)||nearNode(c.x,c.z)||polNode(c.x,c.z),tg=(POL.hide<10||Math.hypot(c.x-P.x,c.z-P.z)<120)?{x:P.x,z:P.z}:POL.seen,g=nearNode(tg.x,tg.z)||polNode(tg.x,tg.z);if(c.polG===g&&c.path&&c.pi<c.path.length)continue;const r=s&&g&&astar(s,g);if(r){c.path=lanePts(r);c.pi=0;c.polG=g}
+}}
+  // politiewagen dichtbij: remmen, stoppen en een agent stapt uit (elke frame gecontroleerd)
+  for(const c of cars){if(!c.police||c===P.car)continue;if(c.outT>0){c.outT-=dt;if(c.outT>8){c.speed=0}if(c.outT<=0)c.polG=null;continue}
+    const d=Math.hypot(c.x-P.x,c.z-P.z),slow=!P.car||Math.abs(P.car.speed)<6;
+    if(d<30&&slow&&!c.rb)c.speed=Math.min(c.speed,Math.max(0,(d-6)*.6));
+    const atEnd=c.polG&&(!c.path||c.pi>=c.path.length-1)&&d<60;if((d<22||atEnd)&&slow&&POL.extra.filter(e=>e.mode!=='dead').length<st*2+2){c.outT=12;c.speed=0;const sd=Math.cos(c.a+1.57)*(P.x-c.x)+Math.sin(c.a+1.57)*(P.z-c.z)>0?1.57:-1.57;
+      const e=polCop(c.x+Math.cos(c.a+sd)*2.2,c.z+Math.sin(c.a+sd)*2.2,st>=4);setChase(e);toast('Een agent stapt uit!')}}
+  // geen agent in de buurt? dan komt er een politiewagen vlak bij je aanrijden (uit het zicht), die stopt en een agent stapt uit
+  POL.dispT=(POL.dispT||4)-dt;const near=POL.extra.some(e=>e.mode!=='dead'&&Math.hypot(e.x-P.x,e.z-P.z)<45);
+  if(POL.dispT<=0&&!near&&!P.in&&(!P.car||Math.abs(P.car.speed)<6)){POL.dispT=10;const pc=cars.filter(c=>c.police&&c!==P.car&&!c.rb&&!(c.outT>0)).sort((a,b)=>Math.hypot(a.x-P.x,a.z-P.z)-Math.hypot(b.x-P.x,b.z-P.z))[0];
+    if(pc&&Math.hypot(pc.x-P.x,pc.z-P.z)>40){let q=null;for(let k=0;k<8&&!q;k++){const t=roadSpot(26,40,{x:P.x,z:P.z});if(t&&!los(t.x,t.z,P.x,P.z))q=t;else if(k===7)q=t}
+      if(q){pc.x=pc.rx=q.x;pc.z=pc.rz=q.z;pc.a=Math.atan2(P.z-q.z,P.x-q.x);pc.speed=8;pc.path=[[P.x,P.z]];pc.pi=0;pc.polG=null;pc.disp=1.4}}}
+  for(const c of cars)if(c.disp>0){c.disp-=dt;if(c.disp<=0||Math.hypot(c.x-P.x,c.z-P.z)<14){c.disp=0;c.speed=0;c.outT=12;const sd=Math.cos(c.a+1.57)*(P.x-c.x)+Math.sin(c.a+1.57)*(P.z-c.z)>0?1.57:-1.57;const e=polCop(c.x+Math.cos(c.a+sd)*2.2,c.z+Math.sin(c.a+sd)*2.2,st>=4);setChase(e);toast('Een agent stapt uit!')}}
   // extra agenten
   const want=st>=4?3:st>=3?2:st>=2?1:0;if(POL.extra.length<want&&Math.random()<dt*.3){const q=roadSpot(50,90);const e=polCop(q.x,q.z,st>=4);setChase(e)}
   // wegversperring vanaf 3 sterren
@@ -113,6 +124,8 @@ function polTick(dt,t){
   // helikopter bij 5 sterren
   if(st>=5&&!POL.heli){const g=new THREE.Group();B3(2.4,1.4,4,'#203a78',0,0,0,g);B3(.5,.5,4,'#203a78',0,.2,-3.6,g);const rot=B3(9,.08,.3,'#111',0,1,0,g);const sp=new THREE.Mesh(new THREE.ConeGeometry(6,30,20,1,true),new THREE.MeshBasicMaterial({color:'#fff8c0',transparent:true,opacity:.12,depthWrite:false,side:THREE.DoubleSide}));sp.position.y=-15;g.add(sp);scene.add(g);POL.heli={g,rot,x:P.x-60,z:P.z-60};toast('Een helikopter! Zoek dekking onder de fly-over of ga binnen.',true)}
   if(POL.heli){const h=POL.heli;h.x+=(P.x-h.x)*Math.min(1,dt*.5);h.z+=(P.z-h.z)*Math.min(1,dt*.5);h.g.position.set(h.x,32,h.z);h.rot.rotation.y+=dt*25;if(AC&&Math.random()<dt*6)nz(now(),.06,'lowpass',180,.05,SFX)}}
+// dichtste kruispunt zonder afstandsgrens
+function polNode(x,z){let b=null,bd=1e9;for(const n of NAV){const d=Math.hypot(n.x-x,n.z-z);if(d<bd){bd=d;b=n}}return b}
 function polCop(x,z,swat){spawnCop(0);const e=cops[cops.length-1];const p=freeNear(x,z);e.x=p.x;e.z=p.z;e.w=null;if(swat){e.hp=160;e.g.traverse(o=>{if(o.isMesh&&o.material&&o.material.color&&o.material.color.getHexString()==='203a78')o.material=MAT('#1a1a1e')})}POL.extra.push(e);return e}
 function polRoadblock(){const c=P.car,ax=P.x+Math.cos(c.a)*75,az=P.z+Math.sin(c.a)*75;let best=null,bd=40;for(const s of segs){if(!s.c)continue;const d=segD(s,ax,az);if(d<bd){bd=d;best=s}}if(!best)return;
   const dx=best.x2-best.x1,dz=best.z2-best.z1,f=Math.max(0,Math.min(1,((ax-best.x1)*dx+(az-best.z1)*dz)/(best.len*best.len))),x=best.x1+dx*f,z=best.z1+dz*f,a=Math.atan2(dz,dx)+Math.PI/2;
