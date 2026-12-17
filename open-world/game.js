@@ -157,7 +157,7 @@ const lampPos=[],WINMATS=[],LAMPS={};let ASPH=null;
 function buildWorld(m){
   M=m;HALF=m.half;if(m.ext){EXT=m.ext.map(v=>v/10);BB=[-HALF,Math.min(-HALF,EXT[1]),Math.max(HALF,EXT[2]),Math.max(HALF,EXT[3])]}else BB=[-HALF,-HALF,HALF,HALF];
   EXTS=(m.ext2||[]).map(r=>r.map(v=>v/10));for(const r of EXTS){BB[0]=Math.min(BB[0],r[0]);BB[1]=Math.min(BB[1],r[1]);BB[2]=Math.max(BB[2],r[2]);BB[3]=Math.max(BB[3],r[3])}
-  for(const r of m.roads)if(r.c&&!r.br)r.w=Math.round(r.w*1.3*10)/10;
+  for(const r of m.roads)if(r.c&&!r.br)r.w=Math.round(r.w*1.55*10)/10;
   {const br=m.roads.find(r=>r.br);if(br){const x1=br.p[0]/10,z1=br.p[1]/10,x2=br.p[br.p.length-2]/10,z2=br.p[br.p.length-1]/10;
     // as van de brug: richting van de aansluitende weg
     let ux=x2-x1,uz=z2-z1;for(const r of m.roads)if(r!==br&&r.c&&r.n===br.n){const n=r.p.length;for(const [i,j] of [[0,2],[n-2,n-4]]){const ax=r.p[i]/10,az=r.p[i+1]/10;if(Math.hypot(ax-x1,az-z1)<.5||Math.hypot(ax-x2,az-z2)<.5){const bx=r.p[j]/10,bz=r.p[j+1]/10,L=Math.hypot(ax-bx,az-bz);if(L>20){const sgn=Math.sign((ax-bx)*(x2-x1)+(az-bz)*(z2-z1))||1;ux+=(ax-bx)/L*sgn*30;uz+=(az-bz)/L*sgn*30}}}}
@@ -179,7 +179,7 @@ function buildWorld(m){
     let p=cleanP(e.p.map(dm));
     for(let pass=0;pass<2;pass++)for(let i=0;i<p.length;i+=2){const L=SEGG.get(Math.floor(p[i]/20)+','+Math.floor(p[i+1]/20));if(!L)continue;
       for(const sg of L){const dx=sg.x2-sg.x1,dz=sg.z2-sg.z1,t=Math.max(0,Math.min(1,((p[i]-sg.x1)*dx+(p[i+1]-sg.z1)*dz)/(dx*dx+dz*dz))),cx=sg.x1+dx*t,cz=sg.z1+dz*t,vx=p[i]-cx,vz=p[i+1]-cz,d=Math.hypot(vx,vz),need=sg.sw+.3;
-        if(d<need&&d>.05&&need-d<4.5){p[i]=cx+vx/d*need;p[i+1]=cz+vz/d*need}}}
+        if(d<need&&d>.05&&need-d<6.5){p[i]=cx+vx/d*need;p[i+1]=cz+vz/d*need}}}
     p=cleanP(p);e.p=p.map(v=>Math.round(v*10));
     e.q=p;const bb=p.bb=bbox(p);
     for(let gx=Math.floor(bb[0]/GS);gx<=Math.floor(bb[2]/GS);gx++)for(let gz=Math.floor(bb[1]/GS);gz<=Math.floor(bb[3]/GS);gz++){const k=gx+','+gz;if(!grid.has(k))grid.set(k,[]);grid.get(k).push(p)}
@@ -264,7 +264,7 @@ function buildWorld(m){
   scene.add(new THREE.Mesh(geo(RP,RC),cutMat(new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}))));
 
   // lantaarns
-  for(const r of cars){const p=r.p;let acc=0;for(let i=0;i+3<p.length;i+=2){const x1=p[i]/10,z1=p[i+1]/10,x2=p[i+2]/10,z2=p[i+3]/10,len=Math.hypot(x2-x1,z2-z1);if(!len)continue;for(let d=(30-acc%30)%30;d<len;d+=30){const s=(Math.floor((acc+d)/30)%2?1:-1)*(AH(r.w)+(WIDE(r.w)?1.3:.5)),x=x1+(x2-x1)/len*d-(z2-z1)/len*s,z=z1+(z2-z1)/len*d+(x2-x1)/len*s;if(inside(x,z,5)&&!onBr(x,z)&&!blocked(x,z,.3))lampPos.push([x,z])}acc+=len}}
+  for(const r of cars){const p=r.p;let acc=0;for(let i=0;i+3<p.length;i+=2){const x1=p[i]/10,z1=p[i+1]/10,x2=p[i+2]/10,z2=p[i+3]/10,len=Math.hypot(x2-x1,z2-z1);if(!len)continue;for(let d=(30-acc%30)%30;d<len;d+=30){const s=(Math.floor((acc+d)/30)%2?1:-1)*(AH(r.w)+(WIDE(r.w)?1.3:.5)),x=x1+(x2-x1)/len*d-(z2-z1)/len*s,z=z1+(z2-z1)/len*d+(x2-x1)/len*s;if(inside(x,z,5)&&!onBr(x,z)&&!blocked(x,z,.3)&&!nearRoad(x,z,.7))lampPos.push([x,z])}acc+=len}}
   const keep=new Map();for(const l of lampPos){const k=Math.round(l[0]/14)+','+Math.round(l[1]/14);if(!keep.has(k))keep.set(k,l)}
   const LP=[...keep.values()],dmy=new THREE.Object3D();
   const pole=new THREE.InstancedMesh(new THREE.CylinderGeometry(.09,.12,5,6),MAT('#2a2430'),LP.length);
@@ -273,8 +273,8 @@ function buildWorld(m){
   LP.forEach(([x,z],i)=>{dmy.position.set(x,2.5+CURB,z);dmy.updateMatrix();pole.setMatrixAt(i,dmy.matrix);dmy.position.set(x,5.1+CURB,z);dmy.updateMatrix();bulb.setMatrixAt(i,dmy.matrix);dmy.position.set(x,.12,z);dmy.updateMatrix();pool.setMatrixAt(i,dmy.matrix)});
   scene.add(pole,bulb,pool);LAMPS.bulb=bulb;LAMPS.pool=pool;
   // bomen in parken
-  const TR=[];for(const pp of m.green){const p=pp.map(dm),b=bbox(p),area=(b[2]-b[0])*(b[3]-b[1]);for(let k=0;k<Math.min(40,area/150);k++){const x=b[0]+hash(pp[0],k,1)*(b[2]-b[0]),z=b[1]+hash(pp[1],k,2)*(b[3]-b[1]);if(inPoly(x,z,p)&&!onBr(x,z)&&!blocked(x,z,.5))TR.push([x,z,.8+hash(k,pp[0])*.6])}if(TR.length>900)break}
-  for(const [x,z] of (m.trees||[]))if(!blocked(x/10,z/10,.8))TR.push([x/10,z/10,.6+hash(x,z)*.5]);TREES=TR;
+  const TR=[];for(const pp of m.green){const p=pp.map(dm),b=bbox(p),area=(b[2]-b[0])*(b[3]-b[1]);for(let k=0;k<Math.min(40,area/150);k++){const x=b[0]+hash(pp[0],k,1)*(b[2]-b[0]),z=b[1]+hash(pp[1],k,2)*(b[3]-b[1]);if(inPoly(x,z,p)&&!onBr(x,z)&&!blocked(x,z,.5)&&!nearRoad(x,z,1))TR.push([x,z,.8+hash(k,pp[0])*.6])}if(TR.length>900)break}
+  for(const [x,z] of (m.trees||[]))if(!blocked(x/10,z/10,.8)&&!nearRoad(x/10,z/10,1.2))TR.push([x/10,z/10,.6+hash(x,z)*.5]);TREES=TR;
   for(const pp of m.green){const p=pp.map(dm);const bb=p.bb=bbox(p);for(let gx=Math.floor(bb[0]/GS);gx<=Math.floor(bb[2]/GS);gx++)for(let gz=Math.floor(bb[1]/GS);gz<=Math.floor(bb[3]/GS);gz++){const k=gx+','+gz;if(!GRN.has(k))GRN.set(k,[]);GRN.get(k).push(p)}}
   plazaProps(m.plaza||[],dmy);
   const trunk=new THREE.InstancedMesh(new THREE.CylinderGeometry(.2,.28,2.4,6),MAT('#4a3628'),TR.length),leaf=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(2,1),cutMat(MAT('#ffffff').clone()),TR.length),leaf2=new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1.4,1),cutMat(MAT('#ffffff').clone()),TR.length);const LCOL=['#2f6b3a','#3a7a3e','#28583a','#4a7a32','#356a44'].map(c=>new THREE.Color(c));
@@ -337,7 +337,7 @@ function bridgeBuild(){const B=BRG;if(!B)return;const P=[],C=[],ah=AH(B.w),bk=BI
   for(const a of [-B.span,0,B.span])for(const sd of [-1,1]){const [x,y,z]=pt(a,sd*(hw-.55),top(a)+CURB);const pl=new THREE.Mesh(new THREE.CylinderGeometry(.08,.1,4.4,6),MAT('#2a2430'));pl.position.set(x,y+2.2,z);const bu=new THREE.Mesh(new THREE.SphereGeometry(.28,8,6),new THREE.MeshBasicMaterial({color:'#fff1c8'}));bu.position.set(x,y+4.5,z);scene.add(pl,bu)}
 }
 function plazaProps(list,dmy){
-  const FT=[],BN=[];for(const pp of list){const p=pp.map(v=>v/10),b=bbox(p),cx=(b[0]+b[2])/2,cz=(b[1]+b[3])/2,w=(b[2]-b[0])/2;FT.push([cx,cz]);for(const [dx,dz,a] of [[-w+2,0,Math.PI/2],[w-2,0,Math.PI/2],[0,-w+2,0],[0,w-2,0]])BN.push([cx+dx,cz+dz,a])}
+  const FT=[],BN=[];for(const pp of list){const p=pp.map(v=>v/10),b=bbox(p),cx=(b[0]+b[2])/2,cz=(b[1]+b[3])/2,w=(b[2]-b[0])/2;if(nearRoad(cx,cz,2.8))continue;FT.push([cx,cz]);for(const [dx,dz,a] of [[-w+2,0,Math.PI/2],[w-2,0,Math.PI/2],[0,-w+2,0],[0,w-2,0]])if(!nearRoad(cx+dx,cz+dz,1))BN.push([cx+dx,cz+dz,a])}
   if(!FT.length)return;
   const bowl=new THREE.InstancedMesh(new THREE.CylinderGeometry(2.6,2.8,.7,18),MAT('#8a8494'),FT.length),wat=new THREE.InstancedMesh(new THREE.CircleGeometry(2.3,18).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:'#4aa0d8'}),FT.length),col=new THREE.InstancedMesh(new THREE.CylinderGeometry(.3,.4,2.2,8),MAT('#a8a2b0'),FT.length);
   FT.forEach(([x,z],i)=>{dmy.scale.set(1,1,1);dmy.rotation.set(0,0,0);dmy.position.set(x,.35,z);dmy.updateMatrix();bowl.setMatrixAt(i,dmy.matrix);dmy.position.set(x,.72,z);dmy.updateMatrix();wat.setMatrixAt(i,dmy.matrix);dmy.position.set(x,1.1,z);dmy.updateMatrix();col.setMatrixAt(i,dmy.matrix)});
@@ -425,6 +425,7 @@ var SEGG=new Map();
 function segAdd(roads){for(const r of roads){const p=r.p;for(let i=0;i+3<p.length;i+=2){const x1=p[i]/10,z1=p[i+1]/10,x2=p[i+2]/10,z2=p[i+3]/10;if(x1===x2&&z1===z2)continue;const sg={x1,z1,x2,z2,ah:AH(r.w),sw:SWE(r.w)},e=sg.sw;
   for(let gx=Math.floor((Math.min(x1,x2)-e)/20);gx<=Math.floor((Math.max(x1,x2)+e)/20);gx++)for(let gz=Math.floor((Math.min(z1,z2)-e)/20);gz<=Math.floor((Math.max(z1,z2)+e)/20);gz++){const k=gx+','+gz;let L=SEGG.get(k);if(!L)SEGG.set(k,L=[]);L.push(sg)}}}}
 function segD(sg,x,z){const dx=sg.x2-sg.x1,dz=sg.z2-sg.z1,t=Math.max(0,Math.min(1,((x-sg.x1)*dx+(z-sg.z1)*dz)/(dx*dx+dz*dz)));return Math.hypot(x-sg.x1-dx*t,z-sg.z1-dz*t)}
+function nearRoad(x,z,m){const L=SEGG.get(Math.floor(x/20)+','+Math.floor(z/20));if(!L)return false;for(const sg of L)if(segD(sg,x,z)<sg.ah+m)return true;return false}
 function onAsph(x,z,skip){const L=SEGG.get(Math.floor(x/20)+','+Math.floor(z/20));if(!L)return false;for(const sg of L)if(sg!==skip&&segD(sg,x,z)<sg.ah-.05)return true;return false}
 function gy(x,z){const b=bh(x,z),L=SEGG.get(Math.floor(x/20)+','+Math.floor(z/20));if(!L)return b;let side=false;for(const sg of L){const d=segD(sg,x,z);if(d<sg.ah)return b;if(d<sg.sw)side=true}return b+(side?CURB:0)}
 function place(g,x,z,a,y){g.position.set(x,y===undefined?gy(x,z):y,z);if(a!==undefined)g.rotation.y=Math.PI/2-a}
@@ -1336,7 +1337,7 @@ function streetProps(m,dmy){
         const at=o=>[x1+ux*d-uz*o*sd,z1+uz*d+ux*o*sd];const [bx,bz]=at(SWE(r.w)+.5),[sx,sz]=at(AH(r.w)+(WIDE(r.w)?1.4:.75));
         if(!inside(sx,sz,10)||onBr(sx,sz)||onBr(bx,bz))continue;
         if(blocked(bx,bz,.3)&&!blocked(sx,sz,.4)&&h<.42){const [ax,az]=at(SWE(r.w)-.3);T.awn.push([ax,az,a+(sd>0?0:Math.PI),AC[Math.floor(h*97)%AC.length]]);const [wx,wz]=at(SWE(r.w)+.02);T.win.push([wx,wz,a+(sd>0?0:Math.PI)]);continue}
-        if(blocked(sx,sz,.5))continue;
+        if(blocked(sx,sz,.5)||nearRoad(sx,sz,.5))continue;
         const k=h<.55?'bench':h<.68?'bin':h<.8?'plant':h<.88?'rack':h<.94?'sign':'stop';T[k].push([sx,sz,a+(sd>0?0:Math.PI)])}}}}
   // zebrapaden bij kruispunten
   for(const [key,list] of CG.junc){if(list.length<3)continue;const [x0,z0]=key.split(',').map(v=>v/10);if(!inside(x0,z0,10)||onBr(x0,z0))continue;
@@ -2696,40 +2697,61 @@ function padTick2(gp,b,pr){const m=padMenu();
 // ================= OPEN WERELD: rijden en driften met punten
 // Sturen: de auto heeft een richting (c.a) en een rijrichting (c.va). Gewoon rijden = veel grip (strak door de bocht).
 // Driften (✕/A op de controller, spatie op het toetsenbord, DRIFT-knop op de gsm): weinig grip, de auto glijdt zijwaarts.
-const DR={on:false,pts:0,t:0,calm:0,el:null};
+const DR={on:false,auto:0,pts:0,t:0,calm:0,el:null,chain:0,chainT:0,mul:1,kick:0};
+// Gecontroleerde drift: je stuurt de rijrichting door de bocht, de neus hangt schuin naar binnen.
+// Hoe harder je stuurt, hoe schuiner. Gas geven houdt je snelheid, loslaten remt de slide af.
 function owSteer(c,K,st,dt){
-  const sp=Math.abs(c.speed),two=!!K.two;if(c.va===undefined)c.va=c.a;
-  const drift=DR.on&&!two&&sp>6;
-  // sturen: rustiger bij hoge snelheid, wel genoeg om strak een bocht te nemen
-  let rate=K.turn*(1+Math.min(.7,sp/12))*Math.min(1,sp/2.5+.15);if(drift)rate*=1.75;
-  if(Math.abs(st)>.08)c.a+=st*rate*dt*(c.speed<0?-1:1);
-  // grip: rijrichting volgt de neus van de auto
+  const sp=Math.abs(c.speed),two=!!K.two,thr=Math.max(0,-inp.y);if(c.va===undefined)c.va=c.a;
+  if(c.speed<0){c.va=c.a;DR.auto=0}
+  // zelf in een slide gaan: vol sturen met vol gas op hoge snelheid (zonder knop)
+  if(!two&&!DR.on&&sp>15&&Math.abs(st)>.85&&thr>.6){DR.kick+=dt;if(DR.kick>.35)DR.auto=.6}else DR.kick=Math.max(0,DR.kick-dt*2);
+  if(DR.auto>0)DR.auto-=dt;
+  const drift=(DR.on||DR.auto>0)&&!two&&sp>5&&c.speed>0;
   let slip=((c.a-c.va)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI;
-  if(c.speed<0){c.va=c.a;slip=0}
-  const grip=drift?1.4:(two?14:10);c.va+=slip*Math.min(1,grip*dt);
-  if(Math.abs(slip)>1.35)c.va=c.a-Math.sign(slip)*1.35; // niet helemaal rondtollen
-  if(drift)c.speed*=Math.pow(.86,dt); // driften kost wat snelheid
+  if(drift){
+    if(!c.dr){c.dr=1;if(Math.abs(slip)<.2)c.a+=(Math.sign(st)||Math.sign(slip)||1)*.28} // inzet: kontje uit
+    // de rijrichting volgt het stuur: zo neem je de bocht
+    const turn=K.turn*1.15*Math.min(1,sp/8);c.va+=st*turn*dt;
+    // de neus: gewenste hoek volgt het stuur, maar blijft binnen veilige grenzen
+    const maxA=DR.on?.95:.45;let want=Math.abs(st)>.1?st*maxA:Math.sign(slip)*Math.min(Math.abs(slip),.3);
+    // muur vooruit? dan helpt de wagen recht te trekken
+    const ax=c.x+Math.cos(c.va)*6,az=c.z+Math.sin(c.va)*6;if(blocked(ax,az,1))want*=.4;
+    c.a+=((c.va+want)-c.a)*Math.min(1,dt*4.5);
+    c.speed*=Math.pow(thr>.3?.96:.82,dt);}
+  else{c.dr=0;
+    let rate=K.turn*(1+Math.min(.7,sp/12))*Math.min(1,sp/2.5+.15);
+    if(Math.abs(st)>.08)c.a+=st*rate*dt*(c.speed<0?-1:1);
+    slip=((c.a-c.va)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI;
+    // grip komt vloeiend terug (geen schok na een drift)
+    const grip=two?14:(Math.abs(slip)>.3?5:10);c.va+=slip*Math.min(1,grip*dt)}
+  slip=((c.a-c.va)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI;
+  if(Math.abs(slip)>1.3){c.va=c.a-Math.sign(slip)*1.3;slip=Math.sign(slip)*1.3}
+  // mini-turbo na een goede drift
+  if(c.boost>0){c.boost-=dt;if(thr>.2)c.speed+=9*dt}
   driftScore(c,Math.abs(slip),sp,dt);
   return c.va}
 function driftScore(c,slip,sp,dt){
   if(!DR.el){DR.el=document.createElement('div');DR.el.id='owDrift';DR.el.style.cssText='position:fixed;z-index:4;left:50%;top:calc(max(8px,env(safe-area-inset-top)) + 70px);transform:translateX(-50%);font:16px var(--px);color:#ffcf3f;text-shadow:0 3px 0 #000;pointer-events:none;display:none;text-align:center';document.body.appendChild(DR.el)}
-  if(slip>.22&&sp>6){DR.t+=dt;DR.calm=0;const mul=1+Math.floor(DR.t/2);DR.pts+=slip*sp*dt*6*mul;
-    const h=`DRIFT ${Math.round(DR.pts)}<br><span style="font-size:11px">×${mul}${DR.t>=3?' · LANGE DRIFT!':''}</span>`;if(DR.el.dataset.h!==h){DR.el.dataset.h=h;DR.el.innerHTML=h}DR.el.style.display='block'}
-  else if(DR.t>0){DR.calm+=dt;if(DR.calm>.7||sp<4)driftEnd(false)}}
-function driftEnd(lost){if(DR.t<=0)return;const pts=Math.round(DR.pts),long=DR.t>=3;DR.t=0;DR.pts=0;DR.calm=0;
-  if(DR.el){DR.el.style.display='none';DR.el.dataset.h=''}
+  if(slip>.2&&sp>6){if(DR.t===0&&DR.chainT<=0){DR.chain=0;DR.mul=1}DR.t+=dt;DR.calm=0;DR.chainT=1.6;
+    const ang=Math.min(1,slip/.9);DR.mul=Math.min(8,1+Math.floor((DR.chain+DR.t)/2));DR.pts+=(.4+ang)*sp*dt*5*DR.mul;
+    const bar='▮'.repeat(Math.round(ang*8))+'▯'.repeat(8-Math.round(ang*8));
+    const h=`DRIFT ${Math.round(DR.pts)}<br><span style="font-size:11px">×${DR.mul} · ${bar}${DR.chain+DR.t>=3?' · LANGE DRIFT!':''}</span>`;if(DR.el.dataset.h!==h){DR.el.dataset.h=h;DR.el.innerHTML=h}DR.el.style.display='block'}
+  else{if(DR.t>0){DR.calm+=dt;if(DR.calm>.45||sp<4){DR.chain+=DR.t;DR.t=0;DR.calm=0;c.boost=Math.min(1.6,DR.chain*.25)}}
+    else if(DR.chainT>0){DR.chainT-=dt;if(DR.chainT<=0||sp<3)driftEnd(false)}}}
+function driftEnd(lost){const pts=Math.round(DR.pts),long=DR.chain+DR.t>=3;const had=DR.t>0||DR.chain>0;DR.t=0;DR.pts=0;DR.calm=0;DR.chain=0;DR.chainT=0;DR.mul=1;
+  if(DR.el){DR.el.style.display='none';DR.el.dataset.h=''}if(!had)return;
   if(lost){if(pts>40)toast('Drift verloren! ('+pts+' punten weg)',true);return}
   if(pts<40)return;const o=S.ow;o.driftTot=(o.driftTot||0)+pts;const best=pts>(o.driftBest||0);if(best)o.driftBest=pts;
   if(long){S.rep+=1;hud();FX.level()}
   toast(`Drift: ${pts} punten${long?' · +1 respect':''}${best?' · NIEUW RECORD!':''}`)}
 // bij een botsing tijdens een drift ben je de punten kwijt
-function owDriftCrash(){if(DR.t>0)driftEnd(true)}
+function owDriftCrash(){if(DR.t>0||DR.chain>0)driftEnd(true)}
 // bediening
 addEventListener('keydown',e=>{if(e.key===' '&&P.car){DR.on=true;e.preventDefault()}});
 addEventListener('keyup',e=>{if(e.key===' ')DR.on=false});
 {const a=$('bA');if(a){const b=document.createElement('button');b.className='gb';b.id='bD';b.textContent='DRIFT';b.style.cssText='right:4px;bottom:146px;width:70px;height:56px;border-radius:14px;font-size:13px;background:#1e88e5;display:none';a.parentNode.appendChild(b);
   const on=e=>{e.preventDefault();DR.on=true;b.classList.add('on')},off=()=>{DR.on=false;b.classList.remove('on')};b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('pointerleave',off)}}
-function driftUi(){const b=$('bD');if(!b)return;const show=!!(P.car&&!vkOf(P.car).two&&!busy);if((b.style.display!=='none')!==show)b.style.display=show?'block':'none';if(!P.car){DR.on=DR.on&&false;if(DR.t>0)driftEnd(false)}}
+function driftUi(){const b=$('bD');if(!b)return;const show=!!(P.car&&!vkOf(P.car).two&&!busy);if((b.style.display!=='none')!==show)b.style.display=show?'block':'none';if(!P.car){DR.on=false;if(DR.t>0||DR.chain>0)driftEnd(false)}}
 
 // ================= OPEN WERELD: motorgeluid per voertuig (auto met versnellingen, brommer tweetakt, slippende banden)
 let ENG=null;
@@ -2813,7 +2835,7 @@ function bassApp(b,back){BM.app=1;$('owPhT').textContent='BASSMENT';if(!BM.list.
 $('owRadio').addEventListener('click',()=>{BM.hold=false});
 RADIO.splice(RADIO.length-1,0,{id:'bassment',n:'Bassment FM',cat:'bassment'});
 // ---------- nieuwe versie online? Dan één keer vanzelf herladen (gsm's houden oude bestanden lang bij)
-const OWVER='7cc24b4804';
+const OWVER='55ed5e3fa8';
 function owVerCheck(){fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=v.trim();if(!v||v===OWVER||OWVER.length!==10)return;const k='owReload'+v;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1);
   if(typeof S!=='undefined'&&ready&&!MS.id&&!WANT.on)try{save()}catch(e){}location.reload()}).catch(()=>{})}
 owVerCheck();addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(TITLE.on||busy))owVerCheck()});
