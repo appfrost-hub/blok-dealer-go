@@ -2812,6 +2812,11 @@ function bassApp(b,back){BM.app=1;$('owPhT').textContent='BASSMENT';if(!BM.list.
   b.querySelectorAll('[data-bml]').forEach(e=>e.onclick=()=>{const y=lk.find(q=>q.s===e.dataset.bml);let i=BM.list.findIndex(q=>q.s===y.s||q.u===y.u);if(i<0){BM.list.push(y);i=BM.list.length-1}BM.force=true;BM.hold=false;bmPlay(i)})}
 $('owRadio').addEventListener('click',()=>{BM.hold=false});
 RADIO.splice(RADIO.length-1,0,{id:'bassment',n:'Bassment FM',cat:'bassment'});
+// ---------- nieuwe versie online? Dan één keer vanzelf herladen (gsm's houden oude bestanden lang bij)
+const OWVER='7cc24b4804';
+function owVerCheck(){fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=v.trim();if(!v||v===OWVER||OWVER.length!==10)return;const k='owReload'+v;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1);
+  if(typeof S!=='undefined'&&ready&&!MS.id&&!WANT.on)try{save()}catch(e){}location.reload()}).catch(()=>{})}
+owVerCheck();addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(TITLE.on||busy))owVerCheck()});
 
 requestAnimationFrame(tick);
 }
