@@ -52,19 +52,26 @@ function gadTick(dt){const g=owGad(),rb=$('owRadio'),show=!P.in&&(P.car&&!vkOf(P
 
 // ---------- controller: menu's bedienen met de pijltjes, knoppen zoals op PS/Xbox
 const PADN={el:null};
-function padMenu(){for(const id of ['owGame','owPhone','owBox','owTitle','bigmap','owDlg'])if($(id)&&($(id).classList.contains('on')||(id==='owTitle'&&TITLE.on))){const c=id==='owBox'?$('owBoxC'):$(id);const L=[...c.querySelectorAll('button,select,input,[data-o]')].filter(e=>!e.disabled&&e.offsetParent!==null&&e.getBoundingClientRect().width>0);if(L.length||id==='bigmap')return {id,c,L}}return null}
+function padClickables(c){const out=[];for(const e of c.querySelectorAll('*')){if(e.disabled||e.offsetParent===null)continue;const r=e.getBoundingClientRect();if(r.width<6||r.height<6)continue;
+    const t=e.tagName,ok=t==='BUTTON'||t==='SELECT'||t==='INPUT'||t==='A'||t==='CANVAS'&&e.onclick||e.onclick||Object.keys(e.dataset).length||e.classList.contains('app')||getComputedStyle(e).cursor==='pointer';
+    if(!ok)continue;if(out.some(o=>o.contains(e)))continue;out.push(e)}return out}
+function padMenu(){for(const id of ['owGame','owPhone','owBox','dead','deal','shop','gar','keb','stash','owTitle','bigmap','owDlg']){const el=$(id);if(!el)continue;const on=el.classList.contains('on')||(id==='owTitle'&&TITLE.on);if(!on)continue;
+    const c=id==='owBox'?$('owBoxC'):el;const L=padClickables(c);if(L.length||id==='bigmap')return {id,c,L}}return null}
 function padFocus(e){if(PADN.el)PADN.el.classList.remove('padf');PADN.el=e;if(e){e.classList.add('padf');e.focus({preventScroll:true});e.scrollIntoView({block:'nearest'})}}
-function padMove(m,dx,dy){const L=m.L;if(!L.length)return;if(!L.includes(PADN.el))return padFocus(L[0]);
+function padMove(m,dx,dy){const L=m.L;if(!L.length)return;if(!L.includes(PADN.el))return padFocus(L.find(e=>!/^\s*[✕×]\s*$/.test(e.textContent))||L[0]);
   if(PADN.el.tagName==='SELECT'&&dx){const s=PADN.el;s.selectedIndex=(s.selectedIndex+dx+s.options.length)%s.options.length;s.dispatchEvent(new Event('change'));return}
   const r0=PADN.el.getBoundingClientRect(),cx=r0.x+r0.width/2,cy=r0.y+r0.height/2;let best=null,bs=1e9;
   for(const e of L){if(e===PADN.el)continue;const r=e.getBoundingClientRect(),ex=r.x+r.width/2-cx,ey=r.y+r.height/2-cy,along=ex*dx+ey*dy;if(along<=4)continue;const sc=along+Math.abs(ex*dy+ey*dx)*2.5;if(sc<bs){bs=sc;best=e}}
-  if(best)padFocus(best);else if(dy)padFocus(L[(L.indexOf(PADN.el)+dy+L.length)%L.length])}
+  if(best)return padFocus(best);
+  if(dy){const sc=padScroller(m.c);if(sc&&(dy>0?sc.scrollTop+sc.clientHeight<sc.scrollHeight-2:sc.scrollTop>0)){sc.scrollTop+=dy*90;return}padFocus(L[(L.indexOf(PADN.el)+dy+L.length)%L.length])}}
+function padScroller(c){for(const e of [c,...c.querySelectorAll('*')]){if(e.scrollHeight>e.clientHeight+4){const o=getComputedStyle(e).overflowY;if(o==='auto'||o==='scroll')return e}}return null}
 function padBack(m){if(m.id==='owPhone'){const b=[...m.c.querySelectorAll('button')].find(e=>/terug|←|‹/i.test(e.textContent)&&e.offsetParent);if(b)b.click();else phoneClose();return}if(m.id==='bigmap'){bigClose();return}
-  const b=[...m.L].reverse().find(e=>e.tagName==='BUTTON'&&/sluit|terug|verder|klaar|annul|nee|later|stop|ok\b/i.test(e.textContent));if(b)b.click()}
+  const b=[...m.L].reverse().find(e=>e.tagName==='BUTTON'&&/sluit|terug|verder|klaar|annul|nee|later|stop|weg|ok\b|✕|×/i.test(e.textContent));if(b)b.click();else if(['deal','shop','gar','keb','stash'].includes(m.id)){const l=[...m.L].reverse().find(e=>e.tagName==='BUTTON');if(l)l.click()}}
 // knoppen (standaard-indeling): 0 ✕/A, 1 ○/B, 2 □/X, 3 △/Y, 4 L1/LB, 5 R1/RB, 6 L2/LT, 7 R2/RT, 8 Share/View, 9 Options/Menu, 10 L3, 11 R3, 12-15 pijltjes
 let L3RUN=false;
 function padTick2(gp,b,pr){const m=padMenu();
-  if(m){if(pr(12))padMove(m,0,-1);if(pr(13))padMove(m,0,1);if(pr(14))padMove(m,-1,0);if(pr(15))padMove(m,1,0);
+  if(m){if(m.L.length<=2&&(b(12)||b(13))){const sc=padScroller(m.c);if(sc)sc.scrollTop+=(b(13)?1:-1)*14}
+    if(pr(12))padMove(m,0,-1);if(pr(13))padMove(m,0,1);if(pr(14))padMove(m,-1,0);if(pr(15))padMove(m,1,0);
     if(pr(0)){if(m.id==='owDlg'&&DLG&&!DLG.choice)dlgNext();else if(PADN.el&&m.L.includes(PADN.el))PADN.el.click();else if(m.L[0])padFocus(m.L[0])}
     if(pr(1))padBack(m);if(pr(9)&&m.id==='owPhone')phoneClose();return true}
   if(PADN.el)padFocus(null);
