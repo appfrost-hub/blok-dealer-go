@@ -519,7 +519,7 @@ const jEnd=e=>{if(e.pointerId!==jid)return;jid=null;inp.x=inp.y=0;joyB.style.dis
 $('touch').addEventListener('pointerup',jEnd);$('touch').addEventListener('pointercancel',jEnd);
 const hold=(id,on,off)=>{const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();b.classList.add('on');audio();on()});const up=()=>{b.classList.remove('on');off&&off()};b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('pointerleave',up);b.addEventListener('contextmenu',e=>e.preventDefault())};
 hold('bA',()=>act());hold('bB',()=>sprint=true,()=>sprint=false);hold('bF',()=>{fireHeld=true;fire()},()=>fireHeld=false);
-addEventListener('keydown',e=>{const k=e.key.toLowerCase();keys[k]=1;audio();if(busy)return;if(k==='e'||k==='enter')act();if(k==='f'||k===' '&&!P.car){fireHeld=true;fire()}if(k==='shift')sprint=true;if(k==='r')cycleW()});
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();keys[k]=1;audio();if(busy)return;if(k==='e'||k==='enter')act();if(k==='f'){fireHeld=true;fire()}if(k==='shift')sprint=true;if(k==='r')cycleW()});
 addEventListener('keyup',e=>{const k=e.key.toLowerCase();keys[k]=0;if(k==='shift')sprint=false;if(k===' '||k==='f')fireHeld=false});
 $('wpn').addEventListener('click',()=>cycleW());
 
@@ -779,8 +779,7 @@ function driveCar(dt){
   if(thr>.15)c.speed+=Math.min(top*thr-c.speed,K.acc*dt*thr);else if(thr<-.15){c.speed=c.speed>.5?c.speed-22*dt:Math.max(-6,c.speed-8*dt)}else c.speed*=Math.pow(.45,dt);
   const va=owSteer(c,K,st,dt);
   const nx=c.x+Math.cos(va)*c.speed*dt,nz=c.z+Math.sin(va)*c.speed*dt;
-  const fr=K.two?0:(c.speed<0?-1.4:1.4),hit=blocked(nx,nz,K.r)||(fr&&blocked(nx+Math.cos(c.a)*fr,nz+Math.sin(c.a)*fr,.75)),was=blocked(c.x,c.z,K.r);
-  if(hit&&!was){owDriftCrash();c.va=c.a;if(Math.abs(c.speed)>8){bang(.4,.3);toast('Boem!',true);owCrash(c,Math.abs(c.speed))}c.speed*=-.3}else if(hit){const f=freeNear(c.x,c.z,1);c.x+=(f.x-c.x)*.25;c.z+=(f.z-c.z)*.25;c.speed*=.5}else{c.x=nx;c.z=nz}
+  owCarMove(c,K,nx,nz,dt);
   carBump(c);c.rx=c.x;c.rz=c.z;P.x=c.x;P.z=c.z;P.a=c.a;
   if(Math.abs(c.speed)>2.5)for(const k of cops)if(k.mode!=='dead'&&!(k.hitT>0)&&Math.hypot(k.x-c.x,k.z-c.z)<2.2)owCopHit(c,k);
   if(Math.abs(c.speed)>4&&!onAsph(c.x,c.z))scare(c.x,c.z,10);
@@ -1000,7 +999,7 @@ function update(dt,t){
 function render(t,dt){
   if(!ready){draw();return}
   // speler
-  const g=P.g;place(g,P.x,P.z,P.a);animH(g,t,P.mv&&!busy,P.run?19:10,P.aimT>0&&!!S.wcur);g.userData.gun.visible=!!S.wcur;
+  const g=P.g;place(g,P.x,P.z,P.a,gy(P.x,P.z)+(P.jy||0));animH(g,t,P.mv&&!busy&&!(P.jy>0),P.run?19:10,P.aimT>0&&!!S.wcur);owJumpPose(g);g.userData.gun.visible=!!S.wcur;
   ring.position.set(P.x,.13+gy(P.x,P.z),P.z);ring.visible=!P.car;trailTick(dt);birdTick(dt,t);
   for(const d of dealers){place(d.g,d.x,d.z,d.flee>0?d.a:Math.atan2(P.z-d.z,P.x-d.x));animH(d.g,t,d.flee>0,14);d.g.children.at(-1).position.y=2.55+Math.sin(t*3+d.ph)*.12;d.g.children.at(-1).visible=!(d.flee>0)}
   for(const k of klanten){place(k.g3,k.x,k.z,k.flee>0?k.a:Math.atan2(P.z-k.z,P.x-k.x));animH(k.g3,t,k.flee>0,14);k.g3.children.at(-1).position.y=2.55+Math.sin(t*3+k.ph)*.12;k.g3.children.at(-1).visible=!(k.flee>0)}
@@ -1420,7 +1419,7 @@ function camBlock(px,pz,cx,cz,ch){for(let t=.1;t<=1.001;t+=.035){const x=px+(cx-
 function camUpdate(dt,t){
   if(owCam(dt,t))return;
   camG+=(gy(P.x,P.z)-camG)*Math.min(1,dt*6);
-  const car=P.car,head=car?(car.speed<-.5?car.a:car.a):P.a;let d=((head-camYaw)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI;
+  const car=P.car,head=car?(car.speed>3&&car.va!==undefined?car.va+(((car.a-car.va)%6.2832+9.4248)%6.2832-3.1416)*.35:car.a):P.a;let d=((head-camYaw)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI;
   let rate=car?(Math.abs(car.speed)>1?2.6:.6):(P.mv?3.2:.35);
   camYaw+=d*Math.min(1,rate*dt*owCamFollow(dt));
   const want=car?16:P.in?6.2:13,h=(car?7.6:P.in?6.4:7)+owCamPitch(),fx=Math.cos(camYaw),fz=Math.sin(camYaw);

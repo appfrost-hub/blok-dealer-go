@@ -39,15 +39,15 @@ function driftScore(c,slip,sp,dt){
   if(slip>.2&&sp>6){if(DR.t===0&&DR.chainT<=0){DR.chain=0;DR.mul=1}DR.t+=dt;DR.calm=0;DR.chainT=1.6;
     const ang=Math.min(1,slip/.9);DR.mul=Math.min(8,1+Math.floor((DR.chain+DR.t)/2));DR.pts+=(.4+ang)*sp*dt*5*DR.mul;
     const bar='▮'.repeat(Math.round(ang*8))+'▯'.repeat(8-Math.round(ang*8));
-    const h=`DRIFT ${Math.round(DR.pts)}<br><span style="font-size:11px">×${DR.mul} · ${bar}${DR.chain+DR.t>=3?' · LANGE DRIFT!':''}</span>`;if(DR.el.dataset.h!==h){DR.el.dataset.h=h;DR.el.innerHTML=h}DR.el.style.display='block'}
+    const P0=DR.pts,ttl=P0>6000?'LEGENDE VAN GEEL!':P0>3000?'BEEST!':P0>1500?'ZALIG!':P0>500?'NETJES!':'';const h=`${ttl?`<div style="font-size:12px;color:#c6ff3d">${ttl}</div>`:''}DRIFT ${Math.round(DR.pts)}<br><span style="font-size:11px">×${DR.mul} · ${bar}${DR.chain+DR.t>=3?' · LANGE DRIFT!':''}</span>`;if(DR.el.dataset.h!==h){DR.el.dataset.h=h;DR.el.innerHTML=h}DR.el.style.display='block'}
   else{if(DR.t>0){DR.calm+=dt;if(DR.calm>.45||sp<4){DR.chain+=DR.t;DR.t=0;DR.calm=0;c.boost=Math.min(1.6,DR.chain*.25)}}
     else if(DR.chainT>0){DR.chainT-=dt;if(DR.chainT<=0||sp<3)driftEnd(false)}}}
 function driftEnd(lost){const pts=Math.round(DR.pts),long=DR.chain+DR.t>=3;const had=DR.t>0||DR.chain>0;DR.t=0;DR.pts=0;DR.calm=0;DR.chain=0;DR.chainT=0;DR.mul=1;
   if(DR.el){DR.el.style.display='none';DR.el.dataset.h=''}if(!had)return;
   if(lost){if(pts>40)toast('Drift verloren! ('+pts+' punten weg)',true);return}
   if(pts<40)return;const o=S.ow;o.driftTot=(o.driftTot||0)+pts;const best=pts>(o.driftBest||0);if(best)o.driftBest=pts;
-  if(long){S.rep+=1;hud();FX.level()}
-  toast(`Drift: ${pts} punten${long?' · +1 respect':''}${best?' · NIEUW RECORD!':''}`)}
+  const coins=Math.floor(pts/80);if(coins>0){S.coins+=coins}if(long){S.rep+=1;FX.level()}hud();
+  toast(`Drift: ${pts} punten${coins?' · +'+coins+' munten':''}${long?' · +1 respect':''}${best?' · NIEUW RECORD!':''}`)}
 // bij een botsing tijdens een drift ben je de punten kwijt
 function owDriftCrash(){if(DR.t>0||DR.chain>0)driftEnd(true)}
 // bediening
