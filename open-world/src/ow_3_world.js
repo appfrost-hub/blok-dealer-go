@@ -145,12 +145,13 @@ function phoneApp(a){const b=$('owPhB'),o=S.ow;$('owPhT').textContent=a==='home'
   b.querySelectorAll('[data-taxi]').forEach(x=>x.onclick=()=>{if(MS.id||WANT.on)return toast('Taxi Lowie rijdt niet met gezochte mensen of tijdens missies.',true);if(S.coins<15)return toast('15 munten nodig.',true);S.coins-=15;hud();phoneClose();fade(()=>{if(P.car)leaveCar(true);const q=freeNear(L(x.dataset.taxi).x,L(x.dataset.taxi).z,2);P.x=q.x;P.z=q.z;S.ow.hour+=.3;toast('Taxi Lowie: "Da\'s dan 15. Fooi mag ook."')})})}
 
 // ---------- radio in de auto (fictieve zenders, rechtenvrije muziek, grappige reclames)
-const RADIO=[{id:'kempenwolk',n:'Radio Kempenwolk',cat:'rap'},{id:'zandweg',n:'Zandweg FM',cat:'reggae'},{id:'oosten',n:'Radio Oosterwind',cat:'arab'},{id:'uit',n:'Radio uit',cat:null}];
+// alleen Bassment of uit
+const RADIO=[{id:'bassment',n:'Bassment',cat:'bassment'},{id:'uit',n:'Radio uit',cat:null}];
 let RI=0,ADT=60;
 const ADS=['Kempense Zandtaart Deluxe: nu met nóg meer zand. Zandtaart. Ge proeft de Kempen.','Garage De Natte Spons: wij wassen uw auto, uw hond en desnoods uw schoonmoeder.','Verloren? Taxi Lowie vindt u. Meestal.','Brouwerij De Zwarte Wilg presenteert: Wilgenbloed. Drink met verstand, of met uw schoonbroer.','Kleerkast Kempen: kleren die passen. Bij uw fiets.','Frituur Moeke: frieten zoals vroeger. Want vroeger was alles beter, behalve de tandarts.','Kempenrijk Vastgoed: wij bouwen de toekomst. Uw huis staat toevallig in de weg.','Weerbericht: in de Kempen is het nat, behalve als het droog is. Daarna mist.'];
 function radioCat(){return RADIO[RI].cat}
 $('owRadio').onclick=()=>{RI=(RI+1)%RADIO.length;$('owRadio').textContent='📻 '+RADIO[RI].n.toUpperCase();toast(RADIO[RI].n)};
-function radioTick(dt){if(!P.car||vkOf(P.car).two||!AC||!radioCat())return;ADT-=dt;if(ADT<=0){ADT=rnd(110,170);const ad=pick(ADS);if(MP.g)MP.g.gain.setTargetAtTime(.18,AC.currentTime,.3);nowBar(null);const el=$('nowP');el.innerHTML=`<b>📻 RECLAME</b><span>${esc(ad)}</span>`;el.classList.add('on');if(OWS.vox)speak('Omroeper',ad);setTimeout(()=>{if(MP.g)MP.g.gain.setTargetAtTime(1,AC.currentTime,.6);el.classList.remove('on')},9000)}}
+function radioTick(dt){if(!P.car||vkOf(P.car).two||!AC||!radioCat()||radioCat()==='bassment')return;ADT-=dt;if(ADT<=0){ADT=rnd(110,170);const ad=pick(ADS);if(MP.g)MP.g.gain.setTargetAtTime(.18,AC.currentTime,.3);nowBar(null);const el=$('nowP');el.innerHTML=`<b>📻 RECLAME</b><span>${esc(ad)}</span>`;el.classList.add('on');if(OWS.vox)speak('Omroeper',ad);setTimeout(()=>{if(MP.g)MP.g.gain.setTargetAtTime(1,AC.currentTime,.6);el.classList.remove('on')},9000)}}
 
 // ---------- spannende muziek bij achtervolgingen (live opgewekt, zwelt aan en weer af)
 const TENS={v:0,next:0,step:0};

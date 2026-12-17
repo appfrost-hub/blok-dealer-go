@@ -1995,12 +1995,13 @@ function phoneApp(a){const b=$('owPhB'),o=S.ow;$('owPhT').textContent=a==='home'
   b.querySelectorAll('[data-taxi]').forEach(x=>x.onclick=()=>{if(MS.id||WANT.on)return toast('Taxi Lowie rijdt niet met gezochte mensen of tijdens missies.',true);if(S.coins<15)return toast('15 munten nodig.',true);S.coins-=15;hud();phoneClose();fade(()=>{if(P.car)leaveCar(true);const q=freeNear(L(x.dataset.taxi).x,L(x.dataset.taxi).z,2);P.x=q.x;P.z=q.z;S.ow.hour+=.3;toast('Taxi Lowie: "Da\'s dan 15. Fooi mag ook."')})})}
 
 // ---------- radio in de auto (fictieve zenders, rechtenvrije muziek, grappige reclames)
-const RADIO=[{id:'kempenwolk',n:'Radio Kempenwolk',cat:'rap'},{id:'zandweg',n:'Zandweg FM',cat:'reggae'},{id:'oosten',n:'Radio Oosterwind',cat:'arab'},{id:'uit',n:'Radio uit',cat:null}];
+// alleen Bassment of uit
+const RADIO=[{id:'bassment',n:'Bassment',cat:'bassment'},{id:'uit',n:'Radio uit',cat:null}];
 let RI=0,ADT=60;
 const ADS=['Kempense Zandtaart Deluxe: nu met nóg meer zand. Zandtaart. Ge proeft de Kempen.','Garage De Natte Spons: wij wassen uw auto, uw hond en desnoods uw schoonmoeder.','Verloren? Taxi Lowie vindt u. Meestal.','Brouwerij De Zwarte Wilg presenteert: Wilgenbloed. Drink met verstand, of met uw schoonbroer.','Kleerkast Kempen: kleren die passen. Bij uw fiets.','Frituur Moeke: frieten zoals vroeger. Want vroeger was alles beter, behalve de tandarts.','Kempenrijk Vastgoed: wij bouwen de toekomst. Uw huis staat toevallig in de weg.','Weerbericht: in de Kempen is het nat, behalve als het droog is. Daarna mist.'];
 function radioCat(){return RADIO[RI].cat}
 $('owRadio').onclick=()=>{RI=(RI+1)%RADIO.length;$('owRadio').textContent='📻 '+RADIO[RI].n.toUpperCase();toast(RADIO[RI].n)};
-function radioTick(dt){if(!P.car||vkOf(P.car).two||!AC||!radioCat())return;ADT-=dt;if(ADT<=0){ADT=rnd(110,170);const ad=pick(ADS);if(MP.g)MP.g.gain.setTargetAtTime(.18,AC.currentTime,.3);nowBar(null);const el=$('nowP');el.innerHTML=`<b>📻 RECLAME</b><span>${esc(ad)}</span>`;el.classList.add('on');if(OWS.vox)speak('Omroeper',ad);setTimeout(()=>{if(MP.g)MP.g.gain.setTargetAtTime(1,AC.currentTime,.6);el.classList.remove('on')},9000)}}
+function radioTick(dt){if(!P.car||vkOf(P.car).two||!AC||!radioCat()||radioCat()==='bassment')return;ADT-=dt;if(ADT<=0){ADT=rnd(110,170);const ad=pick(ADS);if(MP.g)MP.g.gain.setTargetAtTime(.18,AC.currentTime,.3);nowBar(null);const el=$('nowP');el.innerHTML=`<b>📻 RECLAME</b><span>${esc(ad)}</span>`;el.classList.add('on');if(OWS.vox)speak('Omroeper',ad);setTimeout(()=>{if(MP.g)MP.g.gain.setTargetAtTime(1,AC.currentTime,.6);el.classList.remove('on')},9000)}}
 
 // ---------- spannende muziek bij achtervolgingen (live opgewekt, zwelt aan en weer af)
 const TENS={v:0,next:0,step:0};
@@ -2823,7 +2824,7 @@ function owEngine(dt){if(!AC||!NOISE)return;if(!ENG)engBuild();const t=now(),c=P
 function engPop(){const t=now(),s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=NOISE;f.type='lowpass';f.frequency.value=600;g.gain.setValueAtTime(.08,t);g.gain.exponentialRampToValueAtTime(.001,t+.12);s.connect(f).connect(g).connect(SFX);s.start(t,Math.random()*.5,.15)}
 
 // ================= OPEN WERELD: Bassment (de muziekapp van de speler) in de game
-// Radiozender "Bassment FM" (auto, oortjes) en een gsm-app die overal kan spelen (gsm-speaker).
+// Radio "Bassment" (auto, oortjes) en een gsm-app die overal kan spelen (gsm-speaker).
 // Nummers: bassment.json, elke 3 uur vernieuwd door .github/workflows/bassment.yml (tak bassment-data); terugval = de kopie in open-world/.
 const BM={list:[],i:-1,hist:[],a:null,force:false,want:false,fails:0,last:'',loaded:false,url:'https://bassmentapp.github.io/Bassment/'};
 async function bmLoad(){if(BM.loaded)return BM.loaded;BM.loaded=(async()=>{
@@ -2856,7 +2857,7 @@ function bassApp(b,back){BM.app=1;$('owPhT').textContent='BASSMENT';if(!BM.list.
   <div class="col" style="margin-top:8px"><button class="btn" id="bmPP">${BM.want&&BM.a&&!BM.a.paused?'⏸ Pauze':'▶ Afspelen'}</button>
   <button class="btn ghost" id="bmN">⏭ Volgende</button><button class="btn ghost" id="bmP">⏮ Vorige</button>
   <button class="btn ghost" id="bmA">Bassment-app openen</button></div>
-  <p style="font:15px var(--vt);color:#c3b6d4">Afspelen hier = via de gsm-speaker, overal. In een auto of met oortjes kies je ook de zender Bassment FM.</p>
+  <p style="font:15px var(--vt);color:#c3b6d4">Afspelen hier = via de gsm-speaker, overal. In een auto of met oortjes speelt de radio ook Bassment.</p>
   `;
   b.querySelectorAll('[data-app]').forEach(e=>e.onclick=()=>{BM.app=0;phoneApp(e.dataset.app)});
   $('bmPP').onclick=()=>{audio();if(BM.want&&BM.a&&!BM.a.paused){BM.force=false;BM.hold=true}else{BM.force=true;BM.hold=false}setTimeout(()=>bassApp(b,back),250)};
@@ -2864,9 +2865,9 @@ function bassApp(b,back){BM.app=1;$('owPhT').textContent='BASSMENT';if(!BM.list.
   $('bmA').onclick=()=>window.open(BM.url,'_blank');
 }
 $('owRadio').addEventListener('click',()=>{BM.hold=false});
-RADIO.splice(RADIO.length-1,0,{id:'bassment',n:'Bassment FM',cat:'bassment'});
+{const b=$('owRadio');if(b)b.textContent='📻 BASSMENT'}
 // ---------- nieuwe versie online? Dan één keer vanzelf herladen (gsm's houden oude bestanden lang bij)
-const OWVER='11ae382ba4';
+const OWVER='82fd05640b';
 function owVerCheck(){fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=v.trim();if(!v||v===OWVER||OWVER.length!==10)return;const k='owReload'+v;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1);
   if(typeof S!=='undefined'&&ready&&!MS.id&&!WANT.on)try{save()}catch(e){}location.reload()}).catch(()=>{})}
 owVerCheck();addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(TITLE.on||busy))owVerCheck()});

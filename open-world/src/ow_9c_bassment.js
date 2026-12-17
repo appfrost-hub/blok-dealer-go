@@ -1,5 +1,5 @@
 // ================= OPEN WERELD: Bassment (de muziekapp van de speler) in de game
-// Radiozender "Bassment FM" (auto, oortjes) en een gsm-app die overal kan spelen (gsm-speaker).
+// Radio "Bassment" (auto, oortjes) en een gsm-app die overal kan spelen (gsm-speaker).
 // Nummers: bassment.json, elke 3 uur vernieuwd door .github/workflows/bassment.yml (tak bassment-data); terugval = de kopie in open-world/.
 const BM={list:[],i:-1,hist:[],a:null,force:false,want:false,fails:0,last:'',loaded:false,url:'https://bassmentapp.github.io/Bassment/'};
 async function bmLoad(){if(BM.loaded)return BM.loaded;BM.loaded=(async()=>{
@@ -32,7 +32,7 @@ function bassApp(b,back){BM.app=1;$('owPhT').textContent='BASSMENT';if(!BM.list.
   <div class="col" style="margin-top:8px"><button class="btn" id="bmPP">${BM.want&&BM.a&&!BM.a.paused?'⏸ Pauze':'▶ Afspelen'}</button>
   <button class="btn ghost" id="bmN">⏭ Volgende</button><button class="btn ghost" id="bmP">⏮ Vorige</button>
   <button class="btn ghost" id="bmA">Bassment-app openen</button></div>
-  <p style="font:15px var(--vt);color:#c3b6d4">Afspelen hier = via de gsm-speaker, overal. In een auto of met oortjes kies je ook de zender Bassment FM.</p>
+  <p style="font:15px var(--vt);color:#c3b6d4">Afspelen hier = via de gsm-speaker, overal. In een auto of met oortjes speelt de radio ook Bassment.</p>
   `;
   b.querySelectorAll('[data-app]').forEach(e=>e.onclick=()=>{BM.app=0;phoneApp(e.dataset.app)});
   $('bmPP').onclick=()=>{audio();if(BM.want&&BM.a&&!BM.a.paused){BM.force=false;BM.hold=true}else{BM.force=true;BM.hold=false}setTimeout(()=>bassApp(b,back),250)};
@@ -40,7 +40,7 @@ function bassApp(b,back){BM.app=1;$('owPhT').textContent='BASSMENT';if(!BM.list.
   $('bmA').onclick=()=>window.open(BM.url,'_blank');
 }
 $('owRadio').addEventListener('click',()=>{BM.hold=false});
-RADIO.splice(RADIO.length-1,0,{id:'bassment',n:'Bassment FM',cat:'bassment'});
+{const b=$('owRadio');if(b)b.textContent='📻 BASSMENT'}
 // ---------- nieuwe versie online? Dan één keer vanzelf herladen (gsm's houden oude bestanden lang bij)
 const OWVER='/*@@VER@@*/';
 function owVerCheck(){fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=v.trim();if(!v||v===OWVER||OWVER.length!==10)return;const k='owReload'+v;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1);
