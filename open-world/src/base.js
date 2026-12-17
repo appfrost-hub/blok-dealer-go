@@ -695,7 +695,7 @@ function sndTick(dt){
   if(!AC)return;const t=now();
   if(!P.car&&P.mv&&!busy){stepT-=dt;if(stepT<=0){const run=sprint&&P.st>0;FX.step(run);stepT=run?.26:.38}}
   const c=P.car,sp=c?Math.abs(c.speed):0;
-  engine.g.gain.setTargetAtTime(c&&!busy?.07+sp*.003:0,t,.1);engine.o.frequency.setTargetAtTime(38+sp*5.5,t,.08);engine.o2.frequency.setTargetAtTime(19+sp*2.7,t,.08);engine.f.frequency.setTargetAtTime(300+sp*40,t,.1);
+  engine.g.gain.setTargetAtTime(0,t,.1);owEngine(dt);engine.o.frequency.setTargetAtTime(38+sp*5.5,t,.08);engine.o2.frequency.setTargetAtTime(19+sp*2.7,t,.08);engine.f.frequency.setTargetAtTime(300+sp*40,t,.1);
   let nd=1e9;for(const k of cops)if(k.mode==='chase')nd=Math.min(nd,Math.hypot(k.x-P.x,k.z-P.z));
   const sv=nd<1e9&&!busy?Math.max(.01,.05*(1-Math.min(1,nd/70))):0;siren.g.gain.setTargetAtTime(sv,t,.15);
   siren.o.frequency.setTargetAtTime(Math.floor(t*1.6)%2?587:440,t,.01);
