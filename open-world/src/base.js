@@ -658,7 +658,7 @@ function ambTick(){
   const dK=keb?Math.hypot(keb.x-P.x,keb.z-P.z):1e9,dS=shop?Math.hypot(shop.x-P.x,shop.z-P.z):1e9,jail=$('dead').classList.contains('on');
   const ins=P.car||jail?'':P.in||'';
   insideAt=ins;
-  musTick(jail||TITLE.on?null:P.car?(vkOf(P.car).two?null:radioCat()):ins==='keb'?'arab':ins==='shop'?'reggae':null);
+  musTick(jail||TITLE.on?null:P.car&&!vkOf(P.car).two?radioCat():owEar()&&!P.in?radioCat():P.car?null:ins==='keb'?'arab':ins==='shop'?'reggae':null);
   const f=jail?0:ins?.18:P.car?.35:1,T=AC.currentTime;
   let nt=0;for(const t of TREES){if(Math.abs(t[0]-P.x)<32&&Math.abs(t[1]-P.z)<32)nt++}
   let dn=1e9;for(const c of cars){if(c===P.car||Math.abs(c.speed||0)<1)continue;const d=Math.hypot(c.x-P.x,c.z-P.z);if(d<dn)dn=d}
@@ -707,7 +707,7 @@ let dealt=0,grace=0;
 const suspicious=()=>grace<=0&&S.tut>=5&&(grams()>0||dealt>0)||Object.keys(S.weapons).length>0||heat>0||(P.car&&P.car.stolen);
 const PCR=18,WANT={on:false,stars:0,out:0};
 function inCircle(){if(P.car&&!P.car.police){}for(const c of cops)if(c.mode!=='dead'&&Math.hypot(c.x+(c.ox||0)-P.x,c.z+(c.oz||0)-P.z)<COPR)return true;for(const c of cars)if(c.police&&c!==P.car&&Math.hypot(c.x-P.x,c.z-P.z)<PCR)return true;return false}
-function wanted(n=1){const was=WANT.on;WANT.on=true;WANT.out=0;WANT.stars=Math.min(5,Math.max(WANT.stars,0)+n);if(!was)bang(.25,2)}
+function wanted(n=1){if(CH().nocops)return;const was=WANT.on;WANT.on=true;WANT.out=0;WANT.stars=Math.min(5,Math.max(WANT.stars,0)+n);if(!was)bang(.25,2)}
 function dealSeen(){dealt=40;if(S.tut>=5&&grace<=0&&inCircle()){wanted(1);alertCops(P.x,P.z,90);for(const c of cops)if(c.mode!=='dead'&&Math.hypot(c.x-P.x,c.z-P.z)<COPR*1.5)setChase(c);toast('Gedeald in het zicht van de politie! ★',true)}}
 function wantTick(dt){
   for(const c of cars)if(c.police&&!c.ring){const r=new THREE.Group(),f=new THREE.Mesh(new THREE.CircleGeometry(PCR/1.12,40).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:'#9ab8ff',transparent:true,opacity:.06,depthWrite:false})),e=new THREE.Mesh(new THREE.RingGeometry(PCR/1.12-.3,PCR/1.12,56).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:'#9ab8ff',transparent:true,opacity:.45,depthWrite:false}));r.add(f,e);r.position.y=.18;r.scale.setScalar(1.12/1.25);c.g.add(r);c.ring=r;c.ringE=e}
@@ -739,7 +739,7 @@ function fire(){
   if(S.weapons[S.wcur]===0)toast(`${w.n}: leeg!`,true);
 }
 function killCop(c){ST('cops');c.mode='dead';c.dead=0;c.alert.visible=false;c.rg.visible=false;setTimeout(()=>{scene.remove(c.g);scene.remove(c.rg);cops=cops.filter(x=>x!==c);setTimeout(()=>{if(ready)spawnCop(200)},25000)},4000)}
-function hurt(d){P.hp-=d;FX.hurt();$('hit').style.boxShadow='inset 0 0 120px rgba(255,30,50,.7)';setTimeout(()=>$('hit').style.boxShadow='inset 0 0 120px rgba(255,30,50,0)',180);if(P.hp<=0)caught('dood')}
+function hurt(d){if(CH().god)return;P.hp-=d;FX.hurt();$('hit').style.boxShadow='inset 0 0 120px rgba(255,30,50,.7)';setTimeout(()=>$('hit').style.boxShadow='inset 0 0 120px rgba(255,30,50,0)',180);if(P.hp<=0)caught('dood')}
 function caught(kind){
   if(busy)return;if(owCaught(kind))return;pause();
   const fine=Math.ceil(S.coins*.3),g=grams(),wn=Object.keys(S.weapons).map(k=>wstat(k).n);
@@ -772,11 +772,12 @@ function leaveCar(silent){
   if(!silent)toast('Uitgestapt.');
 }
 function driveCar(dt){
-  const c=P.car,K=vkOf(c),thr=-inp.y,st=inp.x,top=(sprint?K.top*1.5:K.top)*(1+.06*S.up.car)*(1+.08*((S.ow&&S.ow.vup&&S.ow.vup[c.kind||'car'])||0));
+  const c=P.car,K=vkOf(c),thr=-inp.y,st=inp.x,top=(sprint?K.top*1.5:K.top)*chVsp()*(1+.06*S.up.car)*(1+.08*((S.ow&&S.ow.vup&&S.ow.vup[c.kind||'car'])||0));
   if(thr>.15)c.speed+=Math.min(top*thr-c.speed,K.acc*dt*thr);else if(thr<-.15){c.speed=c.speed>.5?c.speed-22*dt:Math.max(-6,c.speed-8*dt)}else c.speed*=Math.pow(.45,dt);
   if(Math.abs(st)>.1)c.a+=st*K.turn*(1+Math.min(1.4,Math.abs(c.speed)/7))*dt*Math.min(1,Math.abs(c.speed)/2.5+.15)*(c.speed<0?-1:1);
   const nx=c.x+Math.cos(c.a)*c.speed*dt,nz=c.z+Math.sin(c.a)*c.speed*dt;
-  if(blocked(nx,nz,K.r)&&!blocked(c.x,c.z,K.r)){if(Math.abs(c.speed)>8){bang(.4,.3);toast('Boem!',true);owCrash(c,Math.abs(c.speed))}c.speed*=-.3}else{c.x=nx;c.z=nz}
+  const fr=K.two?0:(c.speed<0?-1.4:1.4),hit=blocked(nx,nz,K.r)||(fr&&blocked(nx+Math.cos(c.a)*fr,nz+Math.sin(c.a)*fr,.75)),was=blocked(c.x,c.z,K.r);
+  if(hit&&!was){if(Math.abs(c.speed)>8){bang(.4,.3);toast('Boem!',true);owCrash(c,Math.abs(c.speed))}c.speed*=-.3}else if(hit){const f=freeNear(c.x,c.z,1);c.x+=(f.x-c.x)*.25;c.z+=(f.z-c.z)*.25;c.speed*=.5}else{c.x=nx;c.z=nz}
   carBump(c);c.rx=c.x;c.rz=c.z;P.x=c.x;P.z=c.z;P.a=c.a;
   if(Math.abs(c.speed)>2.5)for(const k of cops)if(k.mode!=='dead'&&!(k.hitT>0)&&Math.hypot(k.x-c.x,k.z-c.z)<2.2)owCopHit(c,k);
   if(Math.abs(c.speed)>4&&!onAsph(c.x,c.z))scare(c.x,c.z,10);
@@ -951,8 +952,8 @@ function update(dt,t){
   else{
     const m=Math.min(1,Math.hypot(inp.x,inp.y));P.mv=m>.1;
     const run=sprint&&P.st>0&&P.mv;P.run=run;P.st=Math.max(0,Math.min(100,P.st+(run?-17/(1+.12*S.up.stam):20)*dt));
-    const sp=(run?10:4.8)*m*(high?high.e.sp:1)*(1+.05*S.up.walk)*dt,ox=P.x,oz=P.z;
-    if(P.mv){const fx=Math.cos(camYaw),fz=Math.sin(camYaw),mx=fx*(-inp.y)-fz*inp.x,mz=fz*(-inp.y)+fx*inp.x;P.a=Math.atan2(mz,mx);const nx=P.x+mx/m*sp,nz=P.z+mz/m*sp;const stk=blocked(P.x,P.z,.45)||carAt(P.x,P.z);if(stk||!blocked(nx,P.z,.45)&&!carAt(nx,P.z))P.x=nx;if(stk||!blocked(P.x,nz,.45)&&!carAt(P.x,nz))P.z=nz}
+    const sp=(run?10:4.8)*m*(high?high.e.sp:1)*(1+.05*S.up.walk)*chSp()*dt,ox=P.x,oz=P.z;
+    if(P.mv){const fx=Math.cos(camYaw),fz=Math.sin(camYaw),mx=fx*(-inp.y)-fz*inp.x,mz=fz*(-inp.y)+fx*inp.x;P.a=Math.atan2(mz,mx);const nx=P.x+mx/m*sp,nz=P.z+mz/m*sp;const stk=carAt(P.x,P.z)&&!blocked(P.x,P.z,.45);if(stk||!blocked(nx,P.z,.45)&&!carAt(nx,P.z))P.x=nx;if(stk||!blocked(P.x,nz,.45)&&!carAt(P.x,nz))P.z=nz}
     for(const [k,o] of [['keb',keb],['gar',gar],['shop',shop],...Object.entries(ROOMPOS)]){if(!o)continue;const d=Math.hypot(o.x-P.x,o.z-P.z);if(d<2.1&&P.mv&&P.reArm!==false){enterRoom(k);break}}{let mn=1e9;for(const o of [keb,gar,shop,...Object.values(ROOMPOS)])if(o)mn=Math.min(mn,Math.hypot(o.x-P.x,o.z-P.z));if(mn>3.8)P.reArm=true}
     const dd=Math.hypot(P.x-ox,P.z-oz);ST('walk',dd);if(S.tut===0){tutN+=dd;if(tutN>12)tutNext(0)}
   }

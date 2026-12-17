@@ -5,13 +5,13 @@ function withSeed(seed,fn){const o=Math.random;Math.random=rng32(seed);try{retur
 function owDef(){return{v:1,day:1,hour:16.5,wx:'clear',wxT:3,done:{},f:{},pos:null,cloth:{},owned:{},vup:{},props:{},col:{fv:{},gr:{},bv:{}},clues:{},msgs:[],gram:[],wijk:{},kassa:0,payDay:1,bench:0,ending:null,best:{},hint:0,ride:'brommer',started:false,playT:0,news:0}}
 function owState(){if(!S.ow||typeof S.ow!=='object')S.ow=owDef();const d=owDef();for(const k in d)if(S.ow[k]===undefined)S.ow[k]=d[k];return S.ow}
 function owBeforeSave(){const o=owState();if(ready&&!P.in&&!P.car&&!MS.id)o.pos=[Math.round(P.x*10)/10,Math.round(P.z*10)/10]}
-const OWS={q:'auto',sub:1,vox:1,wx:1,spd:1,shake:1};try{Object.assign(OWS,JSON.parse(localStorage.getItem('geelow_set')||'{}'))}catch(e){}
+const OWS={q:'auto',sub:1,vox:1,wx:1,spd:1,shake:1,vd:1.5};try{Object.assign(OWS,JSON.parse(localStorage.getItem('geelow_set')||'{}'))}catch(e){}
 function owSetSave(){try{localStorage.setItem('geelow_set',JSON.stringify(OWS))}catch(e){}owQuality()}
 const MOB=(matchMedia&&matchMedia('(pointer:coarse)').matches)||/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
 const DYN={pr:1,max:1,min:.55,acc:0,n:0,fast:0,t0:performance.now()};
 // beeldkwaliteit: 'auto' past de resolutie vanzelf aan zodat het spel vlot blijft (vooral op gsm)
 function owQuality(){const q=OWS.q,dpr=devicePixelRatio||1;DYN.max=q==='low'?Math.min(dpr,.75):q==='high'?Math.min(dpr,2):q==='mid'?Math.min(dpr,1.25):Math.min(dpr,MOB?1.1:1.5);DYN.min=q==='high'?DYN.max:Math.min(DYN.max,MOB?.5:.65);DYN.pr=DYN.max;R.setPixelRatio(DYN.pr);size();
-  OWT.fogFar=(q==='low'||(q==='auto'&&MOB))?150:q==='high'?240:195;if(RAIN){scene.remove(RAIN);RAIN=null}}
+  OWT.fogFar=((q==='low'||(q==='auto'&&MOB))?150:q==='high'?240:195)*(OWS.vd||1.5);if(RAIN){scene.remove(RAIN);RAIN=null}}
 function dynRes(){const nw=performance.now(),dt=(nw-DYN.t0)/1000;DYN.t0=nw;if(OWS.q==='high'||document.hidden||dt>.5)return;DYN.acc+=dt;DYN.n++;if(DYN.acc<2)return;const fps=DYN.n/DYN.acc;DYN.acc=0;DYN.n=0;DYN.fps=fps;
   if(fps<45&&DYN.pr>DYN.min){DYN.pr=Math.max(DYN.min,DYN.pr-(fps<30?.2:.1));R.setPixelRatio(DYN.pr);size();DYN.fast=0}else if(fps>57&&DYN.pr<DYN.max){if(++DYN.fast>=3){DYN.fast=0;DYN.pr=Math.min(DYN.max,DYN.pr+.05);R.setPixelRatio(DYN.pr);size()}}else DYN.fast=0}
 
@@ -94,7 +94,7 @@ function owSky(dt){
   SKYT-=dt;const heavy=SKYT<=0;if(heavy)SKYT=.2;
   if(heavy){const fc=_c1.setHex(0x3a2244).lerp(_c2.setHex(0xb8c6d8),day).lerp(_c3.setHex(0xd09070),dusk*.5).lerp(_c4.setHex(0x8a8e96).multiplyScalar(.4+day*.6),OWT.cloud*.6);
   if(!ins){scene.fog.color.copy(fc);scene.background.copy(fc)}
-  const far=OWT.fogFar*(1-OWT.fog*.72)*(1-OWT.rain*.25);scene.fog.far=far;scene.fog.near=Math.min(far*.3,55*(1-OWT.fog*.6));
+  const far=OWT.fogFar*(1-OWT.fog*.72)*(1-OWT.rain*.25);scene.fog.far=far;scene.fog.near=Math.min(far*.35,90*(1-OWT.fog*.6));
   const cf=ins?400:Math.max(110,far+25);if(Math.abs(cam.far-cf)>6){cam.far=cf;cam.updateProjectionMatrix();if(sky)sky.scale.setScalar(Math.min(1,cf*.92/320))}
   HEMI.intensity=1.0+day*.55-OWT.cloud*.2*day;HEMI.color.setHex(0xa89ad0).lerp(_cw,day);HEMI.groundColor.setHex(0x3a2d46).lerp(_cg,day);
   moon.intensity=.55+day*(.75-OWT.cloud*.5);moon.color.setHex(0xbcc6ff).lerp(dusk>.3?_cm:_cn,day);

@@ -32,7 +32,7 @@ function owRB(x,z,r){if(!RAS)return false;const {x0,z0,W,H,C}=RAS;
   for(const [ox,oz] of [[0,0],[r,0],[-r,0],[0,r],[0,-r]]){const cx=Math.floor(x+ox-x0),cz=Math.floor(z+oz-z0);if(cx<0||cz<0||cx>=W||cz>=H)continue;if(C[cz*W+cx]===1)return true}return false}
 // vastgeraakt in een gebouw? Dan naar de dichtste vrije plek.
 let STUCK=0;
-function owUnstuck(dt){if(P.in||P.car||busy){STUCK=0;return}if(blocked(P.x,P.z,.25)){STUCK+=dt;if(STUCK>.6){STUCK=0;const f=freeNear(P.x,P.z,1);P.x=f.x;P.z=f.z}}else STUCK=0}
+function owUnstuck(dt){if(P.in||P.car||busy){STUCK=0;return}if(blocked(P.x,P.z,.4)){STUCK+=dt;if(STUCK>.3){STUCK=0;const f=freeNear(P.x,P.z,1);P.x=f.x;P.z=f.z}}else STUCK=0}
 
 // ---------- deuren tegen een gevel
 function owFacade(sp){let best=null;
@@ -57,11 +57,11 @@ function openKelder(){pause();const o=S.ow,cl=o.done.m11&&!o.clues.kelder;
   $('kst').onclick=()=>{owBoxClose();openStash2();pause()};$('kx').onclick=()=>{owBoxClose();resume()}}
 
 // ---------- politie: aanrijden, uitstappen en slaan
-function owCopHit(c,k){const sp=Math.abs(c.speed);k.hitT=1.2;
+function owCopHit(c,k){const sp=Math.abs(c.speed);k.hitT=1.2;if(CH().nocops){if(sp>9)killCop(k);return}
   if(sp>9){killCop(k);alertCops(c.x,c.z,80);heat=30;WANT.on=true;WANT.stars=Math.max(WANT.stars,3);WANT.out=0;POL.lastKills=(S.st.cops||0);toast('Agent doodgereden! ★★★',true)}
   else{bang(.3,.4);k.x+=Math.cos(c.a)*1.5;k.z+=Math.sin(c.a)*1.5;c.speed*=.5;setChase(k);WANT.on=true;WANT.stars=Math.max(WANT.stars,1);WANT.out=0;alertCops(c.x,c.z,50);toast('Je reed een agent aan! ★',true)}}
 let HELD=0,HELDF=false;
-function owCopMelee(c,d,dt){
+function owCopMelee(c,d,dt){if(CH().nocops)return false;
   if(P.car&&d<3.2&&Math.abs(P.car.speed)<2&&!vkOf(P.car).two&&!owNoArrest()){leaveCar(true);toast('De agent sleurt je uit de auto!',true);HELD=1;return false}
   if(P.car&&d<2.2&&vkOf(P.car).two&&Math.abs(P.car.speed)<3&&!owNoArrest()){leaveCar(true);toast('Een agent trekt je eraf!',true);return false}
   if(P.car||d>=2.3||(Object.keys(S.weapons).length&&P.aimT>0)||owNoArrest())return false;

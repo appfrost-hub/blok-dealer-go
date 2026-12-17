@@ -177,6 +177,7 @@ function evEnd(ok,msg,coins=0,silent){const e=EV.cur;if(!e)return;if(e.g)scene.r
 
 // ---------- A-knop: wat is er in de buurt?
 function owNear(chk,inside){
+  if(!inside&&ELEK&&!P.car&&Math.hypot(ELEK.x-P.x,ELEK.z-P.z)<2.8)return {k:'ow',e:{label:'Elektro Kempen binnengaan',fn:openElek}};
   if(ACTH&&Math.hypot(ACTH.x-P.x,ACTH.z-P.z)<3.2&&!P.car)return {k:'ow',e:{label:ACTH.label,fn:ACTH.fn}};
   if(inside){if(P.in==='keb'&&!S.ow.clues.menu&&S.ow.done.m3){const R=ROOMS.keb;chk('ow',{label:'Achter het menu kijken',fn:()=>clueGot('menu')},R.ox+1.2,R.oz-4.3,2.6)}
     if(P.in==='fri'){const R=ROOMS.fri;chk('ow',{label:'Naar de kelder',fn:openKelder},R.ox+6.4,R.oz-1.5,2.4)}
@@ -206,7 +207,8 @@ const PAD={prev:[],on:false};
 function padTick(){const gp=navigator.getGamepads?[...navigator.getGamepads()].find(g=>g):null;if(!gp)return;PAD.on=true;const b=i=>gp.buttons[i]&&gp.buttons[i].pressed,pr=i=>b(i)&&!PAD.prev[i];
   const ax=gp.axes[0]||0,ay=gp.axes[1]||0,m=Math.hypot(ax,ay);if(jid===null&&!inp.k){if(m>.18){inp.x=ax;inp.y=ay;inp.pad=1}else if(inp.pad){inp.x=inp.y=0;inp.pad=0}}
   if(P.car&&jid===null){const thr=(gp.buttons[7]?.value||0)-(gp.buttons[6]?.value||0);if(Math.abs(thr)>.1){inp.y=-thr;inp.x=Math.abs(ax)>.15?ax:0;inp.pad=1}}
-  if(DLG&&!DLG.choice&&pr(0))dlgNext();else if(!busy){if(pr(0)||pr(3))act();sprint=b(1)&&!P.car||(P.car&&b(5));if(pr(2)){fireHeld=true;fire()}if(!b(2))fireHeld=false;if(pr(4))cycleW();if(pr(12))phoneOpen();if(pr(8))bigOpen()}
-  if(pr(9)){if($('owPhone').classList.contains('on'))phoneClose();else if(!TITLE.on)pauseMenu()}
+  padTick2(gp,b,pr);
+  if(pr(9)&&!$('owPhone').classList.contains('on')&&$('owBox').classList.contains('on')){const bb=[...$('owBoxC').querySelectorAll('button')].find(e=>/verder spelen/i.test(e.textContent));if(bb)bb.click()}
+  else if(pr(9)){if($('owPhone').classList.contains('on'))phoneClose();else if(!TITLE.on)pauseMenu()}
   PAD.prev=gp.buttons.map(x=>x.pressed)}
-addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k==='escape'||k==='p'){if($('owPhone').classList.contains('on'))phoneClose();else if(!TITLE.on&&!$('owBox').classList.contains('on'))pauseMenu()}else if(!busy&&k==='m')bigOpen();else if(!busy&&k==='t')phoneOpen();else if(!busy&&k==='g'&&P.car)$('owRadio').click()});
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k==='escape'||k==='p'){if($('owPhone').classList.contains('on'))phoneClose();else if(!TITLE.on&&!$('owBox').classList.contains('on'))pauseMenu()}else if(!busy&&k==='m')bigOpen();else if(!busy&&k==='t')phoneOpen();else if(!busy&&k==='g'&&(P.car||owEar()))$('owRadio').click()});

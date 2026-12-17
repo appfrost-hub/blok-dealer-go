@@ -658,7 +658,7 @@ function ambTick(){
   const dK=keb?Math.hypot(keb.x-P.x,keb.z-P.z):1e9,dS=shop?Math.hypot(shop.x-P.x,shop.z-P.z):1e9,jail=$('dead').classList.contains('on');
   const ins=P.car||jail?'':P.in||'';
   insideAt=ins;
-  musTick(jail||TITLE.on?null:P.car?(vkOf(P.car).two?null:radioCat()):ins==='keb'?'arab':ins==='shop'?'reggae':null);
+  musTick(jail||TITLE.on?null:P.car&&!vkOf(P.car).two?radioCat():owEar()&&!P.in?radioCat():P.car?null:ins==='keb'?'arab':ins==='shop'?'reggae':null);
   const f=jail?0:ins?.18:P.car?.35:1,T=AC.currentTime;
   let nt=0;for(const t of TREES){if(Math.abs(t[0]-P.x)<32&&Math.abs(t[1]-P.z)<32)nt++}
   let dn=1e9;for(const c of cars){if(c===P.car||Math.abs(c.speed||0)<1)continue;const d=Math.hypot(c.x-P.x,c.z-P.z);if(d<dn)dn=d}
@@ -707,7 +707,7 @@ let dealt=0,grace=0;
 const suspicious=()=>grace<=0&&S.tut>=5&&(grams()>0||dealt>0)||Object.keys(S.weapons).length>0||heat>0||(P.car&&P.car.stolen);
 const PCR=18,WANT={on:false,stars:0,out:0};
 function inCircle(){if(P.car&&!P.car.police){}for(const c of cops)if(c.mode!=='dead'&&Math.hypot(c.x+(c.ox||0)-P.x,c.z+(c.oz||0)-P.z)<COPR)return true;for(const c of cars)if(c.police&&c!==P.car&&Math.hypot(c.x-P.x,c.z-P.z)<PCR)return true;return false}
-function wanted(n=1){const was=WANT.on;WANT.on=true;WANT.out=0;WANT.stars=Math.min(5,Math.max(WANT.stars,0)+n);if(!was)bang(.25,2)}
+function wanted(n=1){if(CH().nocops)return;const was=WANT.on;WANT.on=true;WANT.out=0;WANT.stars=Math.min(5,Math.max(WANT.stars,0)+n);if(!was)bang(.25,2)}
 function dealSeen(){dealt=40;if(S.tut>=5&&grace<=0&&inCircle()){wanted(1);alertCops(P.x,P.z,90);for(const c of cops)if(c.mode!=='dead'&&Math.hypot(c.x-P.x,c.z-P.z)<COPR*1.5)setChase(c);toast('Gedeald in het zicht van de politie! ★',true)}}
 function wantTick(dt){
   for(const c of cars)if(c.police&&!c.ring){const r=new THREE.Group(),f=new THREE.Mesh(new THREE.CircleGeometry(PCR/1.12,40).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:'#9ab8ff',transparent:true,opacity:.06,depthWrite:false})),e=new THREE.Mesh(new THREE.RingGeometry(PCR/1.12-.3,PCR/1.12,56).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:'#9ab8ff',transparent:true,opacity:.45,depthWrite:false}));r.add(f,e);r.position.y=.18;r.scale.setScalar(1.12/1.25);c.g.add(r);c.ring=r;c.ringE=e}
@@ -739,7 +739,7 @@ function fire(){
   if(S.weapons[S.wcur]===0)toast(`${w.n}: leeg!`,true);
 }
 function killCop(c){ST('cops');c.mode='dead';c.dead=0;c.alert.visible=false;c.rg.visible=false;setTimeout(()=>{scene.remove(c.g);scene.remove(c.rg);cops=cops.filter(x=>x!==c);setTimeout(()=>{if(ready)spawnCop(200)},25000)},4000)}
-function hurt(d){P.hp-=d;FX.hurt();$('hit').style.boxShadow='inset 0 0 120px rgba(255,30,50,.7)';setTimeout(()=>$('hit').style.boxShadow='inset 0 0 120px rgba(255,30,50,0)',180);if(P.hp<=0)caught('dood')}
+function hurt(d){if(CH().god)return;P.hp-=d;FX.hurt();$('hit').style.boxShadow='inset 0 0 120px rgba(255,30,50,.7)';setTimeout(()=>$('hit').style.boxShadow='inset 0 0 120px rgba(255,30,50,0)',180);if(P.hp<=0)caught('dood')}
 function caught(kind){
   if(busy)return;if(owCaught(kind))return;pause();
   const fine=Math.ceil(S.coins*.3),g=grams(),wn=Object.keys(S.weapons).map(k=>wstat(k).n);
@@ -772,11 +772,12 @@ function leaveCar(silent){
   if(!silent)toast('Uitgestapt.');
 }
 function driveCar(dt){
-  const c=P.car,K=vkOf(c),thr=-inp.y,st=inp.x,top=(sprint?K.top*1.5:K.top)*(1+.06*S.up.car)*(1+.08*((S.ow&&S.ow.vup&&S.ow.vup[c.kind||'car'])||0));
+  const c=P.car,K=vkOf(c),thr=-inp.y,st=inp.x,top=(sprint?K.top*1.5:K.top)*chVsp()*(1+.06*S.up.car)*(1+.08*((S.ow&&S.ow.vup&&S.ow.vup[c.kind||'car'])||0));
   if(thr>.15)c.speed+=Math.min(top*thr-c.speed,K.acc*dt*thr);else if(thr<-.15){c.speed=c.speed>.5?c.speed-22*dt:Math.max(-6,c.speed-8*dt)}else c.speed*=Math.pow(.45,dt);
   if(Math.abs(st)>.1)c.a+=st*K.turn*(1+Math.min(1.4,Math.abs(c.speed)/7))*dt*Math.min(1,Math.abs(c.speed)/2.5+.15)*(c.speed<0?-1:1);
   const nx=c.x+Math.cos(c.a)*c.speed*dt,nz=c.z+Math.sin(c.a)*c.speed*dt;
-  if(blocked(nx,nz,K.r)&&!blocked(c.x,c.z,K.r)){if(Math.abs(c.speed)>8){bang(.4,.3);toast('Boem!',true);owCrash(c,Math.abs(c.speed))}c.speed*=-.3}else{c.x=nx;c.z=nz}
+  const fr=K.two?0:(c.speed<0?-1.4:1.4),hit=blocked(nx,nz,K.r)||(fr&&blocked(nx+Math.cos(c.a)*fr,nz+Math.sin(c.a)*fr,.75)),was=blocked(c.x,c.z,K.r);
+  if(hit&&!was){if(Math.abs(c.speed)>8){bang(.4,.3);toast('Boem!',true);owCrash(c,Math.abs(c.speed))}c.speed*=-.3}else if(hit){const f=freeNear(c.x,c.z,1);c.x+=(f.x-c.x)*.25;c.z+=(f.z-c.z)*.25;c.speed*=.5}else{c.x=nx;c.z=nz}
   carBump(c);c.rx=c.x;c.rz=c.z;P.x=c.x;P.z=c.z;P.a=c.a;
   if(Math.abs(c.speed)>2.5)for(const k of cops)if(k.mode!=='dead'&&!(k.hitT>0)&&Math.hypot(k.x-c.x,k.z-c.z)<2.2)owCopHit(c,k);
   if(Math.abs(c.speed)>4&&!onAsph(c.x,c.z))scare(c.x,c.z,10);
@@ -951,8 +952,8 @@ function update(dt,t){
   else{
     const m=Math.min(1,Math.hypot(inp.x,inp.y));P.mv=m>.1;
     const run=sprint&&P.st>0&&P.mv;P.run=run;P.st=Math.max(0,Math.min(100,P.st+(run?-17/(1+.12*S.up.stam):20)*dt));
-    const sp=(run?10:4.8)*m*(high?high.e.sp:1)*(1+.05*S.up.walk)*dt,ox=P.x,oz=P.z;
-    if(P.mv){const fx=Math.cos(camYaw),fz=Math.sin(camYaw),mx=fx*(-inp.y)-fz*inp.x,mz=fz*(-inp.y)+fx*inp.x;P.a=Math.atan2(mz,mx);const nx=P.x+mx/m*sp,nz=P.z+mz/m*sp;const stk=blocked(P.x,P.z,.45)||carAt(P.x,P.z);if(stk||!blocked(nx,P.z,.45)&&!carAt(nx,P.z))P.x=nx;if(stk||!blocked(P.x,nz,.45)&&!carAt(P.x,nz))P.z=nz}
+    const sp=(run?10:4.8)*m*(high?high.e.sp:1)*(1+.05*S.up.walk)*chSp()*dt,ox=P.x,oz=P.z;
+    if(P.mv){const fx=Math.cos(camYaw),fz=Math.sin(camYaw),mx=fx*(-inp.y)-fz*inp.x,mz=fz*(-inp.y)+fx*inp.x;P.a=Math.atan2(mz,mx);const nx=P.x+mx/m*sp,nz=P.z+mz/m*sp;const stk=carAt(P.x,P.z)&&!blocked(P.x,P.z,.45);if(stk||!blocked(nx,P.z,.45)&&!carAt(nx,P.z))P.x=nx;if(stk||!blocked(P.x,nz,.45)&&!carAt(P.x,nz))P.z=nz}
     for(const [k,o] of [['keb',keb],['gar',gar],['shop',shop],...Object.entries(ROOMPOS)]){if(!o)continue;const d=Math.hypot(o.x-P.x,o.z-P.z);if(d<2.1&&P.mv&&P.reArm!==false){enterRoom(k);break}}{let mn=1e9;for(const o of [keb,gar,shop,...Object.values(ROOMPOS)])if(o)mn=Math.min(mn,Math.hypot(o.x-P.x,o.z-P.z));if(mn>3.8)P.reArm=true}
     const dd=Math.hypot(P.x-ox,P.z-oz);ST('walk',dd);if(S.tut===0){tutN+=dd;if(tutN>12)tutNext(0)}
   }
@@ -1530,13 +1531,13 @@ function withSeed(seed,fn){const o=Math.random;Math.random=rng32(seed);try{retur
 function owDef(){return{v:1,day:1,hour:16.5,wx:'clear',wxT:3,done:{},f:{},pos:null,cloth:{},owned:{},vup:{},props:{},col:{fv:{},gr:{},bv:{}},clues:{},msgs:[],gram:[],wijk:{},kassa:0,payDay:1,bench:0,ending:null,best:{},hint:0,ride:'brommer',started:false,playT:0,news:0}}
 function owState(){if(!S.ow||typeof S.ow!=='object')S.ow=owDef();const d=owDef();for(const k in d)if(S.ow[k]===undefined)S.ow[k]=d[k];return S.ow}
 function owBeforeSave(){const o=owState();if(ready&&!P.in&&!P.car&&!MS.id)o.pos=[Math.round(P.x*10)/10,Math.round(P.z*10)/10]}
-const OWS={q:'auto',sub:1,vox:1,wx:1,spd:1,shake:1};try{Object.assign(OWS,JSON.parse(localStorage.getItem('geelow_set')||'{}'))}catch(e){}
+const OWS={q:'auto',sub:1,vox:1,wx:1,spd:1,shake:1,vd:1.5};try{Object.assign(OWS,JSON.parse(localStorage.getItem('geelow_set')||'{}'))}catch(e){}
 function owSetSave(){try{localStorage.setItem('geelow_set',JSON.stringify(OWS))}catch(e){}owQuality()}
 const MOB=(matchMedia&&matchMedia('(pointer:coarse)').matches)||/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
 const DYN={pr:1,max:1,min:.55,acc:0,n:0,fast:0,t0:performance.now()};
 // beeldkwaliteit: 'auto' past de resolutie vanzelf aan zodat het spel vlot blijft (vooral op gsm)
 function owQuality(){const q=OWS.q,dpr=devicePixelRatio||1;DYN.max=q==='low'?Math.min(dpr,.75):q==='high'?Math.min(dpr,2):q==='mid'?Math.min(dpr,1.25):Math.min(dpr,MOB?1.1:1.5);DYN.min=q==='high'?DYN.max:Math.min(DYN.max,MOB?.5:.65);DYN.pr=DYN.max;R.setPixelRatio(DYN.pr);size();
-  OWT.fogFar=(q==='low'||(q==='auto'&&MOB))?150:q==='high'?240:195;if(RAIN){scene.remove(RAIN);RAIN=null}}
+  OWT.fogFar=((q==='low'||(q==='auto'&&MOB))?150:q==='high'?240:195)*(OWS.vd||1.5);if(RAIN){scene.remove(RAIN);RAIN=null}}
 function dynRes(){const nw=performance.now(),dt=(nw-DYN.t0)/1000;DYN.t0=nw;if(OWS.q==='high'||document.hidden||dt>.5)return;DYN.acc+=dt;DYN.n++;if(DYN.acc<2)return;const fps=DYN.n/DYN.acc;DYN.acc=0;DYN.n=0;DYN.fps=fps;
   if(fps<45&&DYN.pr>DYN.min){DYN.pr=Math.max(DYN.min,DYN.pr-(fps<30?.2:.1));R.setPixelRatio(DYN.pr);size();DYN.fast=0}else if(fps>57&&DYN.pr<DYN.max){if(++DYN.fast>=3){DYN.fast=0;DYN.pr=Math.min(DYN.max,DYN.pr+.05);R.setPixelRatio(DYN.pr);size()}}else DYN.fast=0}
 
@@ -1619,7 +1620,7 @@ function owSky(dt){
   SKYT-=dt;const heavy=SKYT<=0;if(heavy)SKYT=.2;
   if(heavy){const fc=_c1.setHex(0x3a2244).lerp(_c2.setHex(0xb8c6d8),day).lerp(_c3.setHex(0xd09070),dusk*.5).lerp(_c4.setHex(0x8a8e96).multiplyScalar(.4+day*.6),OWT.cloud*.6);
   if(!ins){scene.fog.color.copy(fc);scene.background.copy(fc)}
-  const far=OWT.fogFar*(1-OWT.fog*.72)*(1-OWT.rain*.25);scene.fog.far=far;scene.fog.near=Math.min(far*.3,55*(1-OWT.fog*.6));
+  const far=OWT.fogFar*(1-OWT.fog*.72)*(1-OWT.rain*.25);scene.fog.far=far;scene.fog.near=Math.min(far*.35,90*(1-OWT.fog*.6));
   const cf=ins?400:Math.max(110,far+25);if(Math.abs(cam.far-cf)>6){cam.far=cf;cam.updateProjectionMatrix();if(sky)sky.scale.setScalar(Math.min(1,cf*.92/320))}
   HEMI.intensity=1.0+day*.55-OWT.cloud*.2*day;HEMI.color.setHex(0xa89ad0).lerp(_cw,day);HEMI.groundColor.setHex(0x3a2d46).lerp(_cg,day);
   moon.intensity=.55+day*(.75-OWT.cloud*.5);moon.color.setHex(0xbcc6ff).lerp(dusk>.3?_cm:_cn,day);
@@ -2023,6 +2024,7 @@ function evEnd(ok,msg,coins=0,silent){const e=EV.cur;if(!e)return;if(e.g)scene.r
 
 // ---------- A-knop: wat is er in de buurt?
 function owNear(chk,inside){
+  if(!inside&&ELEK&&!P.car&&Math.hypot(ELEK.x-P.x,ELEK.z-P.z)<2.8)return {k:'ow',e:{label:'Elektro Kempen binnengaan',fn:openElek}};
   if(ACTH&&Math.hypot(ACTH.x-P.x,ACTH.z-P.z)<3.2&&!P.car)return {k:'ow',e:{label:ACTH.label,fn:ACTH.fn}};
   if(inside){if(P.in==='keb'&&!S.ow.clues.menu&&S.ow.done.m3){const R=ROOMS.keb;chk('ow',{label:'Achter het menu kijken',fn:()=>clueGot('menu')},R.ox+1.2,R.oz-4.3,2.6)}
     if(P.in==='fri'){const R=ROOMS.fri;chk('ow',{label:'Naar de kelder',fn:openKelder},R.ox+6.4,R.oz-1.5,2.4)}
@@ -2052,10 +2054,11 @@ const PAD={prev:[],on:false};
 function padTick(){const gp=navigator.getGamepads?[...navigator.getGamepads()].find(g=>g):null;if(!gp)return;PAD.on=true;const b=i=>gp.buttons[i]&&gp.buttons[i].pressed,pr=i=>b(i)&&!PAD.prev[i];
   const ax=gp.axes[0]||0,ay=gp.axes[1]||0,m=Math.hypot(ax,ay);if(jid===null&&!inp.k){if(m>.18){inp.x=ax;inp.y=ay;inp.pad=1}else if(inp.pad){inp.x=inp.y=0;inp.pad=0}}
   if(P.car&&jid===null){const thr=(gp.buttons[7]?.value||0)-(gp.buttons[6]?.value||0);if(Math.abs(thr)>.1){inp.y=-thr;inp.x=Math.abs(ax)>.15?ax:0;inp.pad=1}}
-  if(DLG&&!DLG.choice&&pr(0))dlgNext();else if(!busy){if(pr(0)||pr(3))act();sprint=b(1)&&!P.car||(P.car&&b(5));if(pr(2)){fireHeld=true;fire()}if(!b(2))fireHeld=false;if(pr(4))cycleW();if(pr(12))phoneOpen();if(pr(8))bigOpen()}
-  if(pr(9)){if($('owPhone').classList.contains('on'))phoneClose();else if(!TITLE.on)pauseMenu()}
+  padTick2(gp,b,pr);
+  if(pr(9)&&!$('owPhone').classList.contains('on')&&$('owBox').classList.contains('on')){const bb=[...$('owBoxC').querySelectorAll('button')].find(e=>/verder spelen/i.test(e.textContent));if(bb)bb.click()}
+  else if(pr(9)){if($('owPhone').classList.contains('on'))phoneClose();else if(!TITLE.on)pauseMenu()}
   PAD.prev=gp.buttons.map(x=>x.pressed)}
-addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k==='escape'||k==='p'){if($('owPhone').classList.contains('on'))phoneClose();else if(!TITLE.on&&!$('owBox').classList.contains('on'))pauseMenu()}else if(!busy&&k==='m')bigOpen();else if(!busy&&k==='t')phoneOpen();else if(!busy&&k==='g'&&P.car)$('owRadio').click()});
+addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k==='escape'||k==='p'){if($('owPhone').classList.contains('on'))phoneClose();else if(!TITLE.on&&!$('owBox').classList.contains('on'))pauseMenu()}else if(!busy&&k==='m')bigOpen();else if(!busy&&k==='t')phoneOpen();else if(!busy&&k==='g'&&(P.car||owEar()))$('owRadio').click()});
 
 // ================= OPEN WERELD 4: menu's, minigames, opstarten en de koppelingen met het basisspel
 // ---------- titelscherm en bewaarplekken
@@ -2076,17 +2079,17 @@ function titleGo(nw){TITLE.on=false;$('owTitle').classList.remove('on');document
   if(nw){S.ow=owDef();S.tut=99;S.coins=20;const q=freeNear(LOC.stationsplein.x,LOC.stationsplein.z,1);P.x=q.x;P.z=q.z}else if(S.ow.pos){const q=freeNear(S.ow.pos[0],S.ow.pos[1]);P.x=q.x;P.z=q.z}
   scene.remove(P.g);P.g=hero();silhouette(P.g);if(P.car)leaveCar(true);owWorldSync();resume();hud();wpnUi();tutUi();camYaw=P.a||camYaw;
   if(nw)setTimeout(()=>misStart('m0'),400);else{toast('Welkom terug in Geel. Dag '+S.ow.day+'.');if(S.ow.ride&&S.ow.owned[S.ow.ride])setTimeout(()=>{if(!MS.id)callVehicle(S.ow.ride)},800)}save()}
-function helpBox(back){const el=$('owTitle').classList.contains('on')?null:1;const html=`<h2>HOE SPEEL JE?</h2><p><b>Lopen:</b> joystick links, of WASD/ZQSD. <b>Sprinten:</b> Shift of de sprintknop.</p><p><b>Actie (A):</b> praten, instappen, deuren, missies starten. Toets E of Enter.</p><p><b>Schieten/slaan:</b> spatie of F. Zonder wapen sla je met je vuisten. <b>Wapen wisselen:</b> R.</p><p><b>Telefoon:</b> T of de 📱-knop: berichten, Geelgram, missies, voertuig oproepen, taxi. <b>Kaart:</b> M of tik op de minikaart. <b>Radio:</b> G in een auto. <b>Pauze:</b> Esc, P of ☰.</p><p><b>Controller:</b> stick = lopen/sturen, RT/LT = gas/rem, A = actie, X = schieten, B = sprint, LB = wapen, Start = pauze, Select = kaart.</p><p><b>Verhaal:</b> gele zuilen met een ster = hoofdmissie, groene met Z = zijmissie. Opslaan doe je in Frituur Moeke of via de telefoon.</p><p><b>Politie:</b> 1 ster = deal gezien; uit de cirkels blijven en 3 minuten wachten. Bij 2+ sterren zoekt de politie je: verdwijn uit het zicht, verander van kleren of ga binnen.</p><div class="col"><button class="btn" id="hbX">Terug</button></div>`;
+function helpBox(back){const el=$('owTitle').classList.contains('on')?null:1;const html=`<h2>HOE SPEEL JE?</h2><p><b>Lopen:</b> joystick links, of WASD/ZQSD. <b>Sprinten:</b> Shift of de sprintknop.</p><p><b>Actie (A):</b> praten, instappen, deuren, missies starten. Toets E of Enter.</p><p><b>Schieten/slaan:</b> spatie of F. Zonder wapen sla je met je vuisten. <b>Wapen wisselen:</b> R.</p><p><b>Telefoon:</b> T of de 📱-knop: berichten, Geelgram, missies, voertuig oproepen, taxi. <b>Kaart:</b> M of tik op de minikaart. <b>Radio:</b> G in een auto. <b>Pauze:</b> Esc, P of ☰.</p><p><b>Controller (PS / Xbox):</b> linkerstick = lopen/sturen, rechterstick = camera. ✕/A = actie, △/Y = in- en uitstappen, □/X of R2/RT = schieten, ○/B ingedrukt houden of L3 klikken = sprinten. In een voertuig: R2/RT gas, L2/LT rem, R1/RB of ○/B turbo. L1/LB = wapen wisselen. Pijltjes: ↑ telefoon, ← kaart, → radio, ↓ klok. Options/Menu = pauze, Share/View = kaart. In menu's en de telefoon: pijltjes kiezen, ✕/A bevestigen, ○/B terug.</p><p><b>Verhaal:</b> gele zuilen met een ster = hoofdmissie, groene met Z = zijmissie. Opslaan doe je in Frituur Moeke of via de telefoon. <b>Cheats:</b> in het pauzemenu.</p><p><b>Politie:</b> 1 ster = deal gezien; uit de cirkels blijven en 3 minuten wachten. Bij 2+ sterren zoekt de politie je: verdwijn uit het zicht, verander van kleren of ga binnen.</p><div class="col"><button class="btn" id="hbX">Terug</button></div>`;
   if($('owTitle').classList.contains('on')){$('owTitle').innerHTML=`<div class="bx" style="background:#1f1829;border:4px solid #3d3050;padding:14px;max-height:84dvh;overflow:auto;width:min(520px,100%)">${html}</div><div></div>`;$('hbX').onclick=back}else{owBox(html);$('hbX').onclick=()=>{owBoxClose();back&&back()}}}
 function settingsBox(back){const inT=$('owTitle').classList.contains('on');const sel=(id,v,opts)=>`<select id="${id}">${opts.map(([k,n])=>`<option value="${k}" ${String(v)===String(k)?'selected':''}>${n}</option>`).join('')}</select>`;
-  const html=`<h2>INSTELLINGEN</h2><p>Beeldkwaliteit ${sel('seQ',OWS.q,[['low','Laag (snel)'],['mid','Normaal'],['high','Hoog']])}</p><p>Stemmen ${sel('seV',OWS.vox,[[1,'Aan'],[0,'Uit']])}</p><p>Weer ${sel('seW',OWS.wx,[[1,'Wisselend'],[0,'Altijd droog']])}</p><p>Dagsnelheid ${sel('seD',OWS.spd,[[.5,'Traag (dag = 96 min)'],[1,'Normaal (dag = 48 min)'],[2,'Snel (dag = 24 min)']])}</p><p class="muted">Muziek en geluid regel je met de balk onderaan het scherm.</p><div class="col"><button class="btn" id="seOk">Klaar</button><button class="btn ghost red" id="seDel">Alle bewaarplekken wissen</button></div>`;
+  const html=`<h2>INSTELLINGEN</h2><p>Beeldkwaliteit ${sel('seQ',OWS.q,[['low','Laag (snel)'],['mid','Normaal'],['high','Hoog']])}</p><p>Stemmen ${sel('seV',OWS.vox,[[1,'Aan'],[0,'Uit']])}</p><p>Weer ${sel('seW',OWS.wx,[[1,'Wisselend'],[0,'Altijd droog']])}</p><p>Zichtafstand ${sel('seZ',OWS.vd,[[1,'Kort (snelst)'],[1.5,'Normaal'],[2,'Ver'],[2.6,'Heel ver (zware gsm nodig)']])}</p><p>Dagsnelheid ${sel('seD',OWS.spd,[[.5,'Traag (dag = 96 min)'],[1,'Normaal (dag = 48 min)'],[2,'Snel (dag = 24 min)']])}</p><p class="muted">Muziek en geluid regel je met de balk onderaan het scherm.</p><div class="col"><button class="btn" id="seOk">Klaar</button><button class="btn ghost red" id="seDel">Alle bewaarplekken wissen</button></div>`;
   if(inT){$('owTitle').innerHTML=`<div class="bx" style="background:#1f1829;border:4px solid #3d3050;padding:14px;width:min(460px,100%)">${html}</div><div></div>`}else owBox(html);
-  const done=()=>{OWS.q=$('seQ').value;OWS.vox=+$('seV').value;OWS.wx=+$('seW').value;OWS.spd=+$('seD').value;owSetSave();if(!inT)owBoxClose();back&&back()};$('seOk').onclick=done;
+  const done=()=>{OWS.q=$('seQ').value;OWS.vox=+$('seV').value;OWS.wx=+$('seW').value;OWS.spd=+$('seD').value;OWS.vd=+$('seZ').value;owSetSave();if(!inT)owBoxClose();back&&back()};$('seOk').onclick=done;
   $('seDel').onclick=()=>{if(!confirm('Echt alle drie de bewaarplekken wissen?'))return;for(const n of [1,2,3])try{localStorage.removeItem('geelow_s'+n)}catch(e){}toast('Gewist.');location.reload()}}
 // ---------- pauzemenu
 function pauseMenu(){if(TITLE.on||$('owCred').classList.contains('on'))return;if($('owBox').classList.contains('on')||$('owGame').classList.contains('on')||DLG)return;pause();const m=MS.id&&MIS[MS.id];
-  owBox(`<h2>PAUZE</h2><p class="muted">Dag ${S.ow.day} · ${DAYN[owDow()]} ${hhmm(S.ow.hour)}${m?' · missie: '+esc(m.t):''}</p><div class="col"><button class="btn" id="pmC">Verder spelen</button><button class="btn ghost" id="pmP">Telefoon</button><button class="btn ghost" id="pmM">Kaart</button><button class="btn ghost" id="pmS">Instellingen</button><button class="btn ghost" id="pmH">Hoe speel je?</button>${m?'<button class="btn ghost" id="pmQ">Missie stoppen</button>':'<button class="btn ghost" id="pmV">Opslaan</button>'}<button class="btn ghost" id="pmT">Naar het hoofdmenu</button></div>`);
-  $('pmC').onclick=()=>{owBoxClose();resume()};$('pmP').onclick=()=>{owBoxClose();phoneOpen()};$('pmM').onclick=()=>{owBoxClose();resume();bigOpen()};$('pmS').onclick=()=>settingsBox(pauseMenuRe);$('pmH').onclick=()=>helpBox(pauseMenuRe);
+  owBox(`<h2>PAUZE</h2><p class="muted">Dag ${S.ow.day} · ${DAYN[owDow()]} ${hhmm(S.ow.hour)}${m?' · missie: '+esc(m.t):''}</p><div class="col"><button class="btn" id="pmC">Verder spelen</button><button class="btn ghost" id="pmP">Telefoon</button><button class="btn ghost" id="pmM">Kaart</button><button class="btn ghost" id="pmS">Instellingen</button><button class="btn ghost" id="pmH">Hoe speel je?</button><button class="btn ghost" id="pmX">Cheats</button>${m?'<button class="btn ghost" id="pmQ">Missie stoppen</button>':'<button class="btn ghost" id="pmV">Opslaan</button>'}<button class="btn ghost" id="pmT">Naar het hoofdmenu</button></div>`);
+  $('pmC').onclick=()=>{owBoxClose();resume()};$('pmP').onclick=()=>{owBoxClose();phoneOpen()};$('pmM').onclick=()=>{owBoxClose();resume();bigOpen()};$('pmS').onclick=()=>settingsBox(pauseMenuRe);$('pmH').onclick=()=>helpBox(pauseMenuRe);$('pmX').onclick=()=>cheatBox(pauseMenuRe);
   if(m)$('pmQ').onclick=()=>{misCleanup();MS.id=null;objUi();owBoxClose();resume();toast('Missie gestopt. Je kunt ze later opnieuw doen.')};else $('pmV').onclick=()=>{if(WANT.on)return toast('Niet als de politie je zoekt.',true);save();toast('Opgeslagen in plek '+SLOT+'.')};
   $('pmT').onclick=()=>{if(!MS.id)save();location.reload()}}
 function pauseMenuRe(){owBoxClose();busy=false;pauseMenu()}
@@ -2146,7 +2149,7 @@ function kermisPlay(s){if(S.coins<5)return toast('5 munten nodig.',true);S.coins
 function doorAt(p,txt,col,sub){const s=sign(txt,col,sub),d=new THREE.Mesh(new THREE.BoxGeometry(2.4,2.6,.3),new THREE.MeshBasicMaterial({color:col}));if(p.ry!==undefined){owPlaceDoor(s,p,4.6);owPlaceDoor(d,p,1.3)}else{s.position.set(p.x,4.6,p.z);d.position.set(p.x,1.3,p.z)}scene.add(s,d)}
 function owInit(){owState();owLocs();
   for(const k of ['frituur','kleren']){const f=owFacade(LOC[k]);if(f)LOC[k]=f}
-  ROOMPOS.fri=LOC.frituur;ROOMPOS.kle=LOC.kleren;doorAt(LOC.frituur,'FRITUUR','#ff8a3a','Moeke Vervloet');doorAt(LOC.kleren,'KLEREN','#b07ae0','Kleerkast Kempen');
+  buildElek();ROOMPOS.fri=LOC.frituur;ROOMPOS.kle=LOC.kleren;doorAt(LOC.frituur,'FRITUUR','#ff8a3a','Moeke Vervloet');doorAt(LOC.kleren,'KLEREN','#b07ae0','Kleerkast Kempen');
   const sp=freeNear(LOC.seppe.x,LOC.seppe.z);SEPPE.x=sp.x;SEPPE.z=sp.z;const s=sign('WERKPLAATS','#e65a19','Seppe: brommers & co');s.position.set(sp.x,4.6,sp.z+.01);scene.add(s);
   const sm=human({shirt:'#3a4a6a',skin:'#f0c8a8',cap:1,capCol:'#e65a19',pants:'#2a3040'});scene.add(sm);place(sm,sp.x+1.2,sp.z+1.2,0);SEPPE.g=sm;
   for(const k of ['seppe'])mark(sp,'#e65a19','🔧',{h:4,r:1,lbl:'Seppe'});
@@ -2205,7 +2208,7 @@ function owUpdate(dt,t){owTime(dt);padTick();misTick(dt);enemyTick(dt);polTick(d
   owT2-=dt;if(owT2<=0){owT2=1;vehOwnedFix();const key=MS.id?'-':Object.keys(MIS).filter(k=>misAvailable(k)&&(!MIS[k].side||!MIS[k].rep)).join(',')+'|'+MAIN.find(k=>!S.ow.done[k]);if(key!==giverKey){giverKey=key;giverMarks()}
     if(STALLS&&STALLS.mkt)STALLS.mkt.visible=owDow()===2&&S.ow.hour>7&&S.ow.hour<13;
     if(BRG&&!S.ow.f.egg_mid&&S.ow.hour<.25&&onBr(P.x,P.z)&&!MS.id){S.ow.f.egg_mid=1;say([['???','...'],['Stem uit de Nete','Twaalf slagen... nog niet. Nog niet, Vervloet.'],['Robke','Wie zei dat?! ...Ik moet minder frieten eten voor het slapengaan.']]);owGram('Robke','Iemand anders ook stemmen gehoord om middernacht op de fly-over? Vraag voor een vriend.')}}
-  owNavTick(dt);owUnstuck(dt);owCopAnim(dt);
+  owNavTick(dt);gadTick(dt);owUnstuck(dt);owCopAnim(dt);
   OBJT-=dt;if(OBJT<=0){OBJT=MS.id?.2:.5;objUi()}if(WHEEL)WHEEL.rotation.z+=dt*.12;
   if(GNOME){const gx=GNOME.position.x,gz=GNOME.position.z,d=Math.hypot(P.x-gx,P.z-gz);if(d>60){GNOME.position.set(P.x-2,0,P.z-2)}else if(d>2.2&&!P.car){GNOME.position.x+=(P.x-gx)/d*dt*3.4;GNOME.position.z+=(P.z-gz)/d*dt*3.4;GNOME.rotation.y=Math.atan2(P.x-gx,P.z-gz)}GNOME.position.y=gy(GNOME.position.x,GNOME.position.z)}
   if(SEPPE.g)animH(SEPPE.g,t,false)}
@@ -2531,7 +2534,7 @@ function owRB(x,z,r){if(!RAS)return false;const {x0,z0,W,H,C}=RAS;
   for(const [ox,oz] of [[0,0],[r,0],[-r,0],[0,r],[0,-r]]){const cx=Math.floor(x+ox-x0),cz=Math.floor(z+oz-z0);if(cx<0||cz<0||cx>=W||cz>=H)continue;if(C[cz*W+cx]===1)return true}return false}
 // vastgeraakt in een gebouw? Dan naar de dichtste vrije plek.
 let STUCK=0;
-function owUnstuck(dt){if(P.in||P.car||busy){STUCK=0;return}if(blocked(P.x,P.z,.25)){STUCK+=dt;if(STUCK>.6){STUCK=0;const f=freeNear(P.x,P.z,1);P.x=f.x;P.z=f.z}}else STUCK=0}
+function owUnstuck(dt){if(P.in||P.car||busy){STUCK=0;return}if(blocked(P.x,P.z,.4)){STUCK+=dt;if(STUCK>.3){STUCK=0;const f=freeNear(P.x,P.z,1);P.x=f.x;P.z=f.z}}else STUCK=0}
 
 // ---------- deuren tegen een gevel
 function owFacade(sp){let best=null;
@@ -2556,11 +2559,11 @@ function openKelder(){pause();const o=S.ow,cl=o.done.m11&&!o.clues.kelder;
   $('kst').onclick=()=>{owBoxClose();openStash2();pause()};$('kx').onclick=()=>{owBoxClose();resume()}}
 
 // ---------- politie: aanrijden, uitstappen en slaan
-function owCopHit(c,k){const sp=Math.abs(c.speed);k.hitT=1.2;
+function owCopHit(c,k){const sp=Math.abs(c.speed);k.hitT=1.2;if(CH().nocops){if(sp>9)killCop(k);return}
   if(sp>9){killCop(k);alertCops(c.x,c.z,80);heat=30;WANT.on=true;WANT.stars=Math.max(WANT.stars,3);WANT.out=0;POL.lastKills=(S.st.cops||0);toast('Agent doodgereden! ★★★',true)}
   else{bang(.3,.4);k.x+=Math.cos(c.a)*1.5;k.z+=Math.sin(c.a)*1.5;c.speed*=.5;setChase(k);WANT.on=true;WANT.stars=Math.max(WANT.stars,1);WANT.out=0;alertCops(c.x,c.z,50);toast('Je reed een agent aan! ★',true)}}
 let HELD=0,HELDF=false;
-function owCopMelee(c,d,dt){
+function owCopMelee(c,d,dt){if(CH().nocops)return false;
   if(P.car&&d<3.2&&Math.abs(P.car.speed)<2&&!vkOf(P.car).two&&!owNoArrest()){leaveCar(true);toast('De agent sleurt je uit de auto!',true);HELD=1;return false}
   if(P.car&&d<2.2&&vkOf(P.car).two&&Math.abs(P.car.speed)<3&&!owNoArrest()){leaveCar(true);toast('Een agent trekt je eraf!',true);return false}
   if(P.car||d>=2.3||(Object.keys(S.weapons).length&&P.aimT>0)||owNoArrest())return false;
@@ -2597,6 +2600,88 @@ function owMini(c,at,ok){if(!NAVG)return;
   if(NAVR&&NAVR.length>1){c.strokeStyle='rgba(255,207,63,.9)';c.lineWidth=2;c.beginPath();let q=at(P.x,P.z);c.moveTo(q[0],q[1]);for(const n of NAVR){q=at(n.x,n.z);c.lineTo(q[0],q[1])}q=at(NAVG.x,NAVG.z);c.lineTo(q[0],q[1]);c.stroke()}
   const W=c.canvas.width;let q=at(NAVG.x,NAVG.z);if(!ok(q)){const cx=W/2,a=Math.atan2(q[1]-cx,q[0]-cx);q=[cx+Math.cos(a)*(cx-5),cx+Math.sin(a)*(cx-5)]}
   c.fillStyle='#ffcf3f';c.strokeStyle='#1a1424';c.lineWidth=1.5;c.beginPath();c.arc(q[0],q[1],4,0,6.283);c.fill();c.stroke()}
+
+// ================= OPEN WERELD: cheats/admin, elektronicawinkel met gadgets, controller als PS/Xbox
+
+// ---------- cheats en admin-modus
+function CH(){return S.ow?(S.ow.cheat||(S.ow.cheat={})):{}}
+function chSave(){save()}
+const chSp=()=>CH().turbo?1.9:1,chVsp=()=>CH().turbo?1.5:1;
+const CODES={
+  MOLOEMOLOE:{d:'+10.000 munten',fn:()=>{S.coins+=10000;hud();return '+10.000 munten!'}},
+  MAXLEVEL:{d:'Meteen level 60',fn:()=>{addXp(Math.max(0,xpFor(MAXL)-S.xp));hud();return 'Level '+level()+'!'}},
+  GANNOES:{d:'Alle wapens, vol geladen, beste versie',fn:()=>{for(const k in WEAP){S.weapons[k]=999;S.wtier[k]=tierMax()}S.wcur=S.wcur||'pistol';wpnUi();hud();return 'Alle wapens!'}},
+  TURBO:{d:'Supersnel lopen en rijden (aan/uit)',t:'turbo'},
+  ONSTERFELIJK:{d:'Je raakt geen leven meer kwijt (aan/uit)',t:'god'},
+  ZENNEKLAP:{d:'Politie negeert je (aan/uit)',t:'nocops',fn:()=>{WANT.on=false;WANT.stars=0;WANT.out=0;polReset();for(const c of cops)if(c.mode==='chase'){c.mode='patrol';c.alert.visible=false}}},
+  ZONNEKEN:{d:'Mooi weer en middag',fn:()=>{S.ow.wx='clear';S.ow.hour=13;return 'Zonneken!'}},
+  GADGETS:{d:'Alle gadgets van Elektro Kempen',fn:()=>{for(const g of GADGETS)owGad()[g.id]=1;return 'Alle gadgets!'}},
+};
+function chRun(code){code=String(code||'').toUpperCase().replace(/[^A-Z]/g,'');if(code==='ADMIN'){CH().admin=1;chSave();return 'Admin-modus aan.'}
+  const c=CODES[code];if(!c)return null;let msg='';if(c.t){CH()[c.t]=CH()[c.t]?0:1;msg=c.d.replace(/ \(aan\/uit\)/,'')+': '+(CH()[c.t]?'AAN':'UIT')}const r=c.fn&&(c.t?CH()[c.t]&&c.fn():c.fn());if(r)msg=r;chSave();FX.level();return msg}
+function cheatBox(back){
+  const rows=CH().admin?Object.entries(CODES).map(([k,c])=>`<button class="btn ${c.t&&CH()[c.t]?'':'ghost'}" data-ch="${k}">${k}: ${esc(c.d)}${c.t?(CH()[c.t]?' · AAN':' · UIT'):''}</button>`).join(''):'';
+  owBox(`<h2>CHEATS</h2><p class="muted">Typ een code. Tip: <b>ADMIN</b> zet de admin-modus aan, dan zie je alle codes als knoppen. Cheats zijn om te testen en te spelen; ze worden mee opgeslagen.</p>
+    <p><input id="chIn" autocomplete="off" autocapitalize="characters" placeholder="CODE" style="width:100%;font:18px var(--px);padding:8px;background:#141019;color:#ffcf3f;border:3px solid #3d3050"></p>
+    <div class="col"><button class="btn" id="chGo">Code invoeren</button>${rows}${CH().admin?'<button class="btn ghost red" id="chOff">Admin-modus uit en alle cheats uit</button>':''}<button class="btn ghost" id="chX">Terug</button></div>`);
+  const go=c=>{const m=chRun(c);if(m===null)return toast('Onbekende code.',true);toast(m);cheatBox(back)};
+  $('chGo').onclick=()=>go($('chIn').value);$('chIn').onkeydown=e=>{e.stopPropagation();if(e.key==='Enter')go($('chIn').value)};
+  $('owBoxC').querySelectorAll('[data-ch]').forEach(b=>b.onclick=()=>go(b.dataset.ch));
+  if(CH().admin)$('chOff').onclick=()=>{Object.assign(CH(),{god:0,turbo:0,nocops:0,admin:0});chSave();toast('Cheats uit.');cheatBox(back)};
+  $('chX').onclick=()=>{owBoxClose();back?back():resume()}}
+
+// ---------- Elektro Kempen: oortjes, horloge, politiescanner
+const GADGETS=[{id:'ear',n:'Draadloze oortjes',p:60,d:'Luister overal naar de radio, ook te voet en op de brommer. Zender wisselen: G, de 📻-knop of pijltje rechts op de controller.'},
+  {id:'watch',n:'Slim horloge',p:120,d:'Toont je snelheid in km/u en de afstand tot je doel.'},
+  {id:'scan',n:'Politiescanner',p:220,d:'Piept als er politie in de buurt is.'},
+  {id:'pb',n:'Powerbank',p:90,d:'Je telefoon en conditie gaan langer mee: sprinten duurt langer.'}];
+const owGad=()=>S.ow.gad||(S.ow.gad={});
+let ELEK=null;
+function buildElek(){const f=owFacadeSpot(()=>roadSpot(60,220,LOC.markt));ELEK={x:f.x,z:f.z};
+  const s=sign('ELEKTRO','#2ee6ff','Elektro Kempen');owPlaceDoor(s,f,4.6);scene.add(s);
+  const d=new THREE.Mesh(new THREE.BoxGeometry(2.4,2.6,.3),new THREE.MeshBasicMaterial({color:'#2ee6ff'}));owPlaceDoor(d,f,1.3);scene.add(d);LOC.elektro=ELEK;LOCN.elektro='Elektro Kempen'}
+function openElek(){pause();const g=owGad();
+  owBox(`<h2>ELEKTRO KEMPEN</h2><p class="muted">"Alles met een stekker of een batterij, jong." Je hebt ${fmtMoney(S.coins)} munten.</p><div class="col">${GADGETS.map(x=>`<button class="btn ${g[x.id]?'ghost':''}" data-g="${x.id}" ${g[x.id]?'disabled':''}>${esc(x.n)} · ${g[x.id]?'GEKOCHT':x.p+' munten'}<br><small style="font:15px var(--vt)">${esc(x.d)}</small></button>`).join('')}<button class="btn ghost" id="elX">Sluiten</button></div>`);
+  $('owBoxC').querySelectorAll('[data-g]').forEach(b=>b.onclick=()=>{const x=GADGETS.find(y=>y.id===b.dataset.g);if(S.coins<x.p)return toast('Niet genoeg munten.',true);S.coins-=x.p;g[x.id]=1;if(x.id==='pb')S.up.stam=Math.min(UPMAX,S.up.stam+2);FX.buy();hud();save();toast(x.n+' gekocht!');openElek()});
+  $('elX').onclick=()=>{owBoxClose();resume()}}
+function owEar(){return !!(S.ow&&S.ow.gad&&S.ow.gad.ear)}
+let GADT=0,SCANT=0;
+function gadTick(dt){const g=owGad(),rb=$('owRadio'),show=!P.in&&(P.car&&!vkOf(P.car).two||owEar());if(rb&&(rb.style.display!=='none')!==show)rb.style.display=show?'block':'none';
+  GADT-=dt;if(GADT>0)return;GADT=.25;let w=$('owWatch');
+  if(g.watch&&!P.in){if(!w){w=document.createElement('div');w.id='owWatch';w.style.cssText='position:fixed;z-index:3;right:max(10px,env(safe-area-inset-right));top:calc(max(8px,env(safe-area-inset-top)) + 150px);background:#141019;border:3px solid #2ee6ff;color:#2ee6ff;font:11px var(--px);padding:6px 8px;pointer-events:none;text-align:right';document.body.appendChild(w)}
+    const sp=P.car?Math.abs(P.car.speed)*3.6:(P.mv?(P.run?10:4.8)*3.6*chSp():0),tg=NAVG,txt=`⌚ ${Math.round(sp)} km/u`+(tg?`<br>DOEL ${Math.round(Math.hypot(tg.x-P.x,tg.z-P.z))} m`:'');if(w.dataset.t!==txt){w.dataset.t=txt;w.innerHTML=txt}w.style.display='block'}else if(w)w.style.display='none';
+  SCANT-=.25;if(g.scan&&!P.in&&SCANT<=0){let n=1e9;for(const c of cops)if(c.mode!=='dead')n=Math.min(n,Math.hypot(c.x-P.x,c.z-P.z));for(const c of cars)if(c.police&&c!==P.car)n=Math.min(n,Math.hypot(c.x-P.x,c.z-P.z));
+    if(n<55){SCANT=12;bang(.12,.08);toast('📡 Scanner: politie op '+Math.round(n)+' m!')}}}
+
+// ---------- controller: menu's bedienen met de pijltjes, knoppen zoals op PS/Xbox
+const PADN={el:null};
+function padMenu(){for(const id of ['owGame','owPhone','owBox','owTitle','bigmap','owDlg'])if($(id)&&($(id).classList.contains('on')||(id==='owTitle'&&TITLE.on))){const c=id==='owBox'?$('owBoxC'):$(id);const L=[...c.querySelectorAll('button,select,input,[data-o]')].filter(e=>!e.disabled&&e.offsetParent!==null&&e.getBoundingClientRect().width>0);if(L.length||id==='bigmap')return {id,c,L}}return null}
+function padFocus(e){if(PADN.el)PADN.el.classList.remove('padf');PADN.el=e;if(e){e.classList.add('padf');e.focus({preventScroll:true});e.scrollIntoView({block:'nearest'})}}
+function padMove(m,dx,dy){const L=m.L;if(!L.length)return;if(!L.includes(PADN.el))return padFocus(L[0]);
+  if(PADN.el.tagName==='SELECT'&&dx){const s=PADN.el;s.selectedIndex=(s.selectedIndex+dx+s.options.length)%s.options.length;s.dispatchEvent(new Event('change'));return}
+  const r0=PADN.el.getBoundingClientRect(),cx=r0.x+r0.width/2,cy=r0.y+r0.height/2;let best=null,bs=1e9;
+  for(const e of L){if(e===PADN.el)continue;const r=e.getBoundingClientRect(),ex=r.x+r.width/2-cx,ey=r.y+r.height/2-cy,along=ex*dx+ey*dy;if(along<=4)continue;const sc=along+Math.abs(ex*dy+ey*dx)*2.5;if(sc<bs){bs=sc;best=e}}
+  if(best)padFocus(best);else if(dy)padFocus(L[(L.indexOf(PADN.el)+dy+L.length)%L.length])}
+function padBack(m){if(m.id==='owPhone'){const b=[...m.c.querySelectorAll('button')].find(e=>/terug|←|‹/i.test(e.textContent)&&e.offsetParent);if(b)b.click();else phoneClose();return}if(m.id==='bigmap'){bigClose();return}
+  const b=[...m.L].reverse().find(e=>e.tagName==='BUTTON'&&/sluit|terug|verder|klaar|annul|nee|later|stop|ok\b/i.test(e.textContent));if(b)b.click()}
+// knoppen (standaard-indeling): 0 ✕/A, 1 ○/B, 2 □/X, 3 △/Y, 4 L1/LB, 5 R1/RB, 6 L2/LT, 7 R2/RT, 8 Share/View, 9 Options/Menu, 10 L3, 11 R3, 12-15 pijltjes
+let L3RUN=false;
+function padTick2(gp,b,pr){const m=padMenu();
+  if(m){if(pr(12))padMove(m,0,-1);if(pr(13))padMove(m,0,1);if(pr(14))padMove(m,-1,0);if(pr(15))padMove(m,1,0);
+    if(pr(0)){if(m.id==='owDlg'&&DLG&&!DLG.choice)dlgNext();else if(PADN.el&&m.L.includes(PADN.el))PADN.el.click();else if(m.L[0])padFocus(m.L[0])}
+    if(pr(1))padBack(m);if(pr(9)&&m.id==='owPhone')phoneClose();return true}
+  if(PADN.el)padFocus(null);
+  if(DLG&&!DLG.choice&&pr(0)){dlgNext();return true}
+  if(busy)return true;
+  if(pr(10))L3RUN=!L3RUN;const mv=Math.hypot(gp.axes[0]||0,gp.axes[1]||0)>.25;if(!mv&&!P.car)L3RUN=false;
+  sprint=P.car?(b(5)||b(1)):(b(1)||b(5)||L3RUN);
+  if(pr(0))act();if(pr(3))act();
+  if(pr(2)||(!P.car&&pr(7))){fireHeld=true;fire()}if(!b(2)&&!(!P.car&&b(7)))fireHeld=false;
+  if(pr(4))cycleW();if(pr(12))phoneOpen();if(pr(14)||pr(8))bigOpen();if(pr(15)&&(P.car||owEar()))$('owRadio').click();
+  if(pr(13)){const g=owGad();if(g.watch){GADT=0;toast('⌚ '+hhmm(S.ow.hour)+' · '+DAYN[owDow()])}else toast(hhmm(S.ow.hour))}
+  const rx=gp.axes[2]||0;if(Math.abs(rx)>.2)camYaw+=rx*.05;
+  return true}
+{const st=document.createElement('style');st.textContent='.padf{outline:4px solid #2ee6ff!important;outline-offset:2px}';document.head.appendChild(st)}
 
 requestAnimationFrame(tick);
 }
