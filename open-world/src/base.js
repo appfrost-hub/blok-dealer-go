@@ -762,7 +762,7 @@ function act(){
   else if(it.k==='car')enterCar(it.e);else if(it.k==='exit')leaveCar();
 }
 function enterCar(c){
-  if(!(c.owned||c.misV)){if(level()<5)return toast('Auto\'s stelen kan pas vanaf level 5.',true);
+  if(!(c.owned||c.misV)){if(level()<5&&!CH().jim)return toast('Auto\'s stelen kan pas vanaf level 5.',true);
   if(!S.tool)return toast('Je hebt een tool nodig om de deur open te krijgen. Er ligt er ergens één in Geel.',true);}
   if(c.driver){c.driver=false;const e={x:c.x+Math.cos(c.a+1.6)*2,z:c.z+Math.sin(c.a+1.6)*2,a:0,w:null,flee:8,ph:0};e.g=human({shirt:pick(CIVC),skin:pick(SKIN)});civs.push(e);toast('Carjack! De bestuurder rent weg.')}else toast('Deur open. Rijden maar!');
   if(!(c.owned||c.misV))ST('cars');if(c.spot){c.spot.occ=null;c.spot=null}c.path=null;c.state='player';c.w=null;c.stolen=!(c.owned||c.misV);c.speed=0;P.car=c;camYaw=c.a;P.g.visible=false;FX.carDoor();

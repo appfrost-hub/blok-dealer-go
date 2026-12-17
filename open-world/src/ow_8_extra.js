@@ -12,6 +12,7 @@ const CODES={
   ONSTERFELIJK:{d:'Je raakt geen leven meer kwijt (aan/uit)',t:'god'},
   ZENNEKLAP:{d:'Politie negeert je (aan/uit)',t:'nocops',fn:()=>{WANT.on=false;WANT.stars=0;WANT.out=0;polReset();for(const c of cops)if(c.mode==='chase'){c.mode='patrol';c.alert.visible=false}}},
   ZONNEKEN:{d:'Mooi weer en middag',fn:()=>{S.ow.wx='clear';S.ow.hour=13;return 'Zonneken!'}},
+  SLIMJIM:{d:'De slim jim: elke auto openen, ook onder level 5',fn:()=>{S.tool=1;CH().jim=1;if(tool){scene.remove(tool.g);scene.remove(tool.beam);tool=null}FX.tool();save();return 'Slim jim! Elke auto gaat nu open.'}},
   GADGETS:{d:'Alle gadgets van Elektro Kempen',fn:()=>{for(const g of GADGETS)owGad()[g.id]=1;return 'Alle gadgets!'}},
 };
 function chRun(code){code=String(code||'').toUpperCase().replace(/[^A-Z]/g,'');if(code==='ADMIN'){CH().admin=1;chSave();return 'Admin-modus aan.'}

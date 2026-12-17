@@ -762,7 +762,7 @@ function act(){
   else if(it.k==='car')enterCar(it.e);else if(it.k==='exit')leaveCar();
 }
 function enterCar(c){
-  if(!(c.owned||c.misV)){if(level()<5)return toast('Auto\'s stelen kan pas vanaf level 5.',true);
+  if(!(c.owned||c.misV)){if(level()<5&&!CH().jim)return toast('Auto\'s stelen kan pas vanaf level 5.',true);
   if(!S.tool)return toast('Je hebt een tool nodig om de deur open te krijgen. Er ligt er ergens één in Geel.',true);}
   if(c.driver){c.driver=false;const e={x:c.x+Math.cos(c.a+1.6)*2,z:c.z+Math.sin(c.a+1.6)*2,a:0,w:null,flee:8,ph:0};e.g=human({shirt:pick(CIVC),skin:pick(SKIN)});civs.push(e);toast('Carjack! De bestuurder rent weg.')}else toast('Deur open. Rijden maar!');
   if(!(c.owned||c.misV))ST('cars');if(c.spot){c.spot.occ=null;c.spot=null}c.path=null;c.state='player';c.w=null;c.stolen=!(c.owned||c.misV);c.speed=0;P.car=c;camYaw=c.a;P.g.visible=false;FX.carDoor();
@@ -2632,6 +2632,7 @@ const CODES={
   ONSTERFELIJK:{d:'Je raakt geen leven meer kwijt (aan/uit)',t:'god'},
   ZENNEKLAP:{d:'Politie negeert je (aan/uit)',t:'nocops',fn:()=>{WANT.on=false;WANT.stars=0;WANT.out=0;polReset();for(const c of cops)if(c.mode==='chase'){c.mode='patrol';c.alert.visible=false}}},
   ZONNEKEN:{d:'Mooi weer en middag',fn:()=>{S.ow.wx='clear';S.ow.hour=13;return 'Zonneken!'}},
+  SLIMJIM:{d:'De slim jim: elke auto openen, ook onder level 5',fn:()=>{S.tool=1;CH().jim=1;if(tool){scene.remove(tool.g);scene.remove(tool.beam);tool=null}FX.tool();save();return 'Slim jim! Elke auto gaat nu open.'}},
   GADGETS:{d:'Alle gadgets van Elektro Kempen',fn:()=>{for(const g of GADGETS)owGad()[g.id]=1;return 'Alle gadgets!'}},
 };
 function chRun(code){code=String(code||'').toUpperCase().replace(/[^A-Z]/g,'');if(code==='ADMIN'){CH().admin=1;chSave();return 'Admin-modus aan.'}
@@ -2885,7 +2886,7 @@ function bassApp(b,back){BM.app=1;$('owPhT').textContent='BASSMENT';if(!BM.list.
 $('owRadio').addEventListener('click',()=>{BM.hold=false});
 {const b=$('owRadio');if(b)b.textContent='📻 BASSMENT'}
 // ---------- nieuwe versie online? Dan één keer vanzelf herladen (gsm's houden oude bestanden lang bij)
-const OWVER='004430a95b';
+const OWVER='54a51c7756';
 function owVerCheck(){fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=v.trim();if(!v||v===OWVER||OWVER.length!==10)return;const k='owReload'+v;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1);
   if(typeof S!=='undefined'&&ready&&!MS.id&&!WANT.on)try{save()}catch(e){}location.reload()}).catch(()=>{})}
 owVerCheck();addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(TITLE.on||busy))owVerCheck()});
