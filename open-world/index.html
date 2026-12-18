@@ -203,6 +203,23 @@ html.land #owTitle .btn{min-height:44px}
 html.land #owTitle .col>:first-child:nth-last-child(odd){grid-column:1/-1}
 html.land #owBox .bx{max-height:calc(var(--vh)*92)}
 html.land #owPhone{height:calc(var(--vh)*100 - 24px);bottom:max(10px,env(safe-area-inset-bottom))}
+
+/* HUD in glas-stijl: duidelijk leesbaar maar licht, zodat je de wereld goed ziet */
+#nowP{display:none!important}
+html body .top>.row:first-child{background:rgba(12,9,18,.52);border:1px solid rgba(255,255,255,.2);box-shadow:0 2px 12px rgba(0,0,0,.35);border-radius:12px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);padding:4px 6px}
+html body .pill{text-shadow:0 1px 2px #000}
+html body button.pill{background:rgba(255,255,255,.12);border-radius:6px}
+html body .bars{gap:6px}
+html body .bar{height:8px;border:1px solid rgba(0,0,0,.55);border-radius:5px;background:rgba(0,0,0,.45);overflow:hidden}
+html body .bar i{background:linear-gradient(#ff7a88,#e0384c)!important}
+html body .bar.sta i{background:linear-gradient(#8ae8ff,#28b4e6)!important}
+html body #near{background:rgba(12,9,18,.52);border:1px solid rgba(255,207,63,.55);border-radius:10px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);font:17px/1 var(--vt);color:#efe8fa;text-shadow:0 1px 2px #000;padding:3px 10px}
+html body #owObj{background:rgba(12,9,18,.52);border:0;border-left:3px solid #ffcf3f;box-shadow:none;border-radius:8px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);font:16px/1.15 var(--vt);text-shadow:0 1px 2px #000;padding:4px 10px;text-align:left}
+html body #owClock{background:rgba(12,9,18,.55);border:1px solid rgba(255,255,255,.2);border-radius:8px}
+html body #mini{border:2px solid rgba(255,255,255,.4);border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.4)}
+html.land body #near{font-size:15px}
+html.land body #owObj{position:fixed;left:max(10px,env(safe-area-inset-left));top:calc(max(8px,env(safe-area-inset-top)) + 112px);max-width:calc(var(--vw)*30);font-size:14px}
+html body #owMenuB,html body #owPhoneB{background:rgba(12,9,18,.55);border:1px solid rgba(255,255,255,.25);border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.35);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 </style>
 <script>
 // Altijd liggend op gsm/tablet. Staat de gsm rechtop, dan draaien we het hele spel 90 graden.
