@@ -156,6 +156,55 @@ function toward(e,tx,tz,speed,dt,r=.45){
 }
 
 const lampPos=[],WINMATS=[],LAMPS={};let ASPH=null;
+// ================= gevels: Vlaamse rijhuizen, getekend op canvas (512 px = 16 m breed x 12,8 m hoog, 4 verdiepingen van 3,2 m; onderaan = gelijkvloers)
+function fGlass(c,x,y,w,h,k){const g=c.createLinearGradient(x,y,x+w*.4,y+h);g.addColorStop(0,'#5d7388');g.addColorStop(.45,'#2a3646');g.addColorStop(1,'#1a2028');c.fillStyle=g;c.fillRect(x,y,w,h);
+  c.fillStyle='rgba(255,255,255,.13)';c.beginPath();c.moveTo(x+w*.15,y+h);c.lineTo(x+w*.55,y);c.lineTo(x+w*.75,y);c.lineTo(x+w*.35,y+h);c.fill();
+  if(hash(x,y,k)<.35){c.fillStyle=['rgba(232,222,200,.55)','rgba(180,160,190,.5)','rgba(220,230,240,.5)'][Math.floor(hash(y,x,k)*3)];c.fillRect(x,y,w,h*.22)}}
+function fWin(c,lit,x,y,w,h,o){o=o||{};const fr=o.fr||'#f2efe8';
+  if(lit){if(hash(x,y,o.k||1)<.42){c.fillStyle=hash(y,x,5)<.5?'#ffcf7a':'#ffe6b0';c.fillRect(x,y,w,h)}return}
+  if(o.lintel){c.fillStyle=o.lintel;c.fillRect(x-4,y-9,w+8,9)}
+  c.fillStyle=fr;c.fillRect(x-3,y-3,w+6,h+6);fGlass(c,x,y,w,h,o.k||1);c.fillStyle=fr;
+  if(o.cross!==false){c.fillRect(x+w/2-2,y,4,h);c.fillRect(x,y+h*.32,w,3)}
+  c.fillStyle=o.sill||'#b9b4ac';c.fillRect(x-6,y+h+3,w+12,5);c.fillStyle='rgba(0,0,0,.25)';c.fillRect(x-6,y+h+8,w+12,2)}
+function fDoor(c,lit,x,w,col,k){const y=512-90;if(lit){if(hash(x,k,3)<.5){c.fillStyle='#ffd890';c.fillRect(x+6,y+6,w-12,22)}return}
+  c.fillStyle='#e8e4dc';c.fillRect(x-4,y-4,w+8,94);c.fillStyle=col;c.fillRect(x,y,w,90);c.fillStyle='rgba(0,0,0,.22)';c.fillRect(x+5,y+34,w-10,24);c.fillRect(x+5,y+64,w-10,20);fGlass(c,x+6,y+6,w-12,22,k);c.fillStyle='#d8c070';c.fillRect(x+w-9,y+50,4,8)}
+function fBrick(c,base,var1,mortar,rowH,bw){c.fillStyle=mortar;c.fillRect(0,0,512,512);for(let y=0,r=0;y<512;y+=rowH,r++)for(let x=(r%2)*bw/2-bw;x<512;x+=bw){const v=hash(x+7,y,2);c.fillStyle=v<.33?base:v<.66?var1:'#cfc7c0';c.fillRect(x+1,y+1,bw-2,rowH-2);if(hash(x,y,9)<.08){c.fillStyle='rgba(0,0,0,.12)';c.fillRect(x+1,y+1,bw-2,rowH-2)}}}
+function fPlaster(c,col){c.fillStyle=col;c.fillRect(0,0,512,512);for(let i=0;i<5000;i++){const v=hash(i,3,4);c.fillStyle=v<.5?'rgba(0,0,0,.035)':'rgba(255,255,255,.05)';c.fillRect(hash(i,1,4)*512,hash(i,2,4)*512,2+v*3,2)}}
+function fPlinth(c,col,hh){c.fillStyle=col;c.fillRect(0,512-hh,512,hh);c.fillStyle='rgba(255,255,255,.12)';c.fillRect(0,512-hh,512,2);for(let x=0;x<512;x+=64){c.fillStyle='rgba(0,0,0,.15)';c.fillRect(x,512-hh,1,hh)}}
+function fBand(c,y,col){c.fillStyle=col;c.fillRect(0,y,512,6);c.fillStyle='rgba(0,0,0,.18)';c.fillRect(0,y+6,512,2)}
+const FACADES=[
+  // 0 klassiek rijhuis in baksteen: 4 traveeën, witte ramen met kruis, latei, arduinen dorpel, deur + raam beneden
+  (c,lit)=>{if(!lit)fBrick(c,'#e6ddd6','#d9cfc8','#bdb5ae',10,26);
+    for(let f=0;f<3;f++)for(let b=0;b<4;b++)fWin(c,lit,b*128+44,f*128+34,40,70,{lintel:'#a89e98',k:f*4+b});
+    for(let b=0;b<4;b++){if(b%2===0)fDoor(c,lit,b*128+40,46,['#3a4a5a','#5a2a2a','#2a4a3a','#4a3a2a'][(b>>1)%4],b);else fWin(c,lit,b*128+30,384+30,66,62,{lintel:'#a89e98',k:20+b})}
+    if(!lit){for(let f=1;f<4;f++)fBand(c,f*128-6,'#cdc6be');fPlinth(c,'#5a5a60',22)}},
+  // 1 witte pleistergevel met grijze plint en smalle hoge ramen (zoals veel huizen in Geel)
+  (c,lit)=>{if(!lit)fPlaster(c,'#f0ece6');
+    for(let f=0;f<3;f++)for(let b=0;b<5;b++)fWin(c,lit,b*102+34,f*128+26,34,84,{fr:'#3a3a40',sill:'#8a8a90',cross:false,k:f*5+b});
+    for(let b=0;b<5;b++){if(b===1||b===4)fDoor(c,lit,b*102+30,42,'#2a2a30',b);else fWin(c,lit,b*102+30,384+28,44,64,{fr:'#3a3a40',sill:'#8a8a90',cross:false,k:30+b})}
+    if(!lit){fPlinth(c,'#6a6a70',34);c.fillStyle='rgba(0,0,0,.08)';c.fillRect(0,0,512,8)}},
+  // 2 modern appartement: glasbanden, lichte panelen, balkonranden
+  (c,lit)=>{if(!lit){c.fillStyle='#e4e4e8';c.fillRect(0,0,512,512);for(let x=0;x<512;x+=64){c.fillStyle='rgba(0,0,0,.06)';c.fillRect(x,0,2,512)}}
+    for(let f=0;f<4;f++){const y=f*128+22;if(lit){for(let b=0;b<8;b++)if(hash(f,b,13)<.45){c.fillStyle=hash(b,f,9)<.5?'#d6ebff':'#ffe6b0';c.fillRect(b*64+4,y,56,80)}continue}
+      for(let b=0;b<8;b++){fGlass(c,b*64+4,y,56,80,f*8+b);c.fillStyle='#8a929e';c.fillRect(b*64,y,4,80)}
+      c.fillStyle='#c8ccd2';c.fillRect(0,y+80,512,16);c.fillStyle='rgba(30,36,44,.55)';c.fillRect(0,y+60,512,3);c.fillStyle='rgba(0,0,0,.2)';c.fillRect(0,y+96,512,3)}},
+  // 3 winkelpand: grote etalage en gekleurde luifelband beneden, baksteen erboven
+  (c,lit)=>{if(!lit)fBrick(c,'#e2d8d0','#d4cac2','#b8b0a8',10,26);
+    for(let f=0;f<3;f++)for(let b=0;b<4;b++)fWin(c,lit,b*128+44,f*128+34,40,70,{lintel:'#a89e98',k:50+f*4+b});
+    if(lit){for(let i=0;i<4;i++){c.fillStyle=['#fff1c8','#ffd27a','#d8f0ff','#ffe0f0'][Math.floor(hash(i,5,5)*4)];c.fillRect(i*128+10,420,108,86)}return}
+    for(let i=0;i<4;i++){const sc=['#b0302a','#2a5a8a','#2a6a3a','#6a3a7a','#c08a20'][Math.floor(hash(i,7,7)*5)];c.fillStyle='#2a2830';c.fillRect(i*128,388,128,124);c.fillStyle=sc;c.fillRect(i*128+2,390,124,24);
+      c.fillStyle='rgba(255,255,255,.85)';for(let k=0;k<5;k++)c.fillRect(i*128+18+k*20,398,12,6);fGlass(c,i*128+10,420,108,86,60+i);c.fillStyle='#2a2830';c.fillRect(i*128+62,420,4,86)}
+    fBand(c,380,'#cfc6be')},
+  // 4 jaren-30 baksteen: donkere steen met witte banden en brede ramen
+  (c,lit)=>{if(!lit)fBrick(c,'#c8b8ae','#b8a89e','#e0dad4',10,26);
+    for(let f=0;f<3;f++)for(let b=0;b<3;b++)fWin(c,lit,b*170+40,f*128+36,92,62,{lintel:'#f0ece6',sill:'#f0ece6',k:70+f*3+b});
+    for(let b=0;b<3;b++){if(b===1)fDoor(c,lit,b*170+62,48,'#4a3a2a',b);else fWin(c,lit,b*170+40,384+30,92,60,{lintel:'#f0ece6',sill:'#f0ece6',k:80+b})}
+    if(!lit){for(let f=1;f<4;f++)fBand(c,f*128-8,'#ece8e2');fPlinth(c,'#4a4a50',20)}}];
+// kroonlijst bovenaan elke gevel (steekt 30 cm uit) voor diepte en een echte dakrand
+function ledge(x1,z1,x2,z2,len,h,sgn,fc,CP,CC){const ux=(x2-x1)/len,uz=(z2-z1)/len,nx=uz*sgn*.32,nz=-ux*sgn*.32,y0=h-.42,y1=h+.06;
+  const ax=x1+nx,az=z1+nz,bx=x2+nx,bz=z2+nz,top=[.93,.92,.9],und=[.55,.54,.53];
+  const q=(a,b,c2,d,col)=>{CP.push(...a,...b,...c2,...a,...c2,...d);for(let i=0;i<6;i++)CC.push(col[0],col[1],col[2])};
+  q([ax,y0,az],[bx,y0,bz],[bx,y1,bz],[ax,y1,az],top);q([x1,y0,z1],[x2,y0,z2],[bx,y0,bz],[ax,y0,az],und);q([x1,y1,z1],[x2,y1,z2],[bx,y1,bz],[ax,y1,az],top)}
 function buildWorld(m){
   M=m;HALF=m.half;if(m.ext){EXT=m.ext.map(v=>v/10);BB=[-HALF,Math.min(-HALF,EXT[1]),Math.max(HALF,EXT[2]),Math.max(HALF,EXT[3])]}else BB=[-HALF,-HALF,HALF,HALF];
   EXTS=(m.ext2||[]).map(r=>r.map(v=>v/10));for(const r of EXTS){BB[0]=Math.min(BB[0],r[0]);BB[1]=Math.min(BB[1],r[1]);BB[2]=Math.max(BB[2],r[2]);BB[3]=Math.max(BB[3],r[3])}
@@ -229,33 +278,18 @@ function buildWorld(m){
 
   // gebouwen
   const lit=(i,j,k)=>hash(i,j,k)<.45,LC=(i,j)=>hash(i,j,8)<.5?'#ffcf7a':'#ffe9b8';
-  const STY=[
-   // 0 klassiek: rij ramen met donker kader
-   [c=>{c.fillStyle='#d8d0cc';c.fillRect(0,0,256,256);for(let i=0;i<4;i++)for(let j=0;j<4;j++){const x=i*64,y=j*64;c.fillStyle='#bdb3ae';c.fillRect(x,y+60,64,4);c.fillStyle='#3a3340';c.fillRect(x+16,y+14,32,34);c.fillStyle='#1c1724';c.fillRect(x+19,y+17,26,28)}},
-    c=>{for(let i=0;i<4;i++)for(let j=0;j<4;j++)if(lit(i,j,7)){c.fillStyle=LC(i,j);c.fillRect(i*64+19,j*64+17,26,28)}}],
-   // 1 baksteen: smalle hoge ramen, witte kaders, lintje
-   [c=>{c.fillStyle='#e0d8d4';c.fillRect(0,0,256,256);for(let y=0;y<256;y+=6)for(let x=(y/6%2)*8;x<256;x+=16){c.fillStyle=hash(x,y,3)<.5?'#cfc6c2':'#d8cfca';c.fillRect(x,y,15,5)}
-     for(let i=0;i<8;i++)for(let j=0;j<4;j++){const x=i*32+8,y=j*64+8;c.fillStyle='#f4f0ec';c.fillRect(x-2,y-2,20,46);c.fillStyle='#22202a';c.fillRect(x,y,16,42);c.fillStyle='#f4f0ec';c.fillRect(x,y+20,16,2)}
-     for(let j=0;j<4;j++){c.fillStyle='#b8aea8';c.fillRect(0,j*64+58,256,4)}},
-    c=>{for(let i=0;i<8;i++)for(let j=0;j<4;j++)if(lit(i,j,11)){c.fillStyle=LC(i,j);c.fillRect(i*32+8,j*64+8,16,20);c.fillRect(i*32+8,j*64+30,16,20)}}],
-   // 2 modern: glasbanden
-   [c=>{c.fillStyle='#ececf0';c.fillRect(0,0,256,256);for(let j=0;j<4;j++){c.fillStyle='#2a3648';c.fillRect(0,j*64+14,256,36);c.fillStyle='#9aa4b4';for(let x=0;x<256;x+=32)c.fillRect(x,j*64+14,3,36)}},
-    c=>{for(let i=0;i<8;i++)for(let j=0;j<4;j++)if(lit(i,j,13)){c.fillStyle=hash(i,j,9)<.5?'#cfe6ff':'#ffe9b8';c.fillRect(i*32+3,j*64+14,29,36)}}],
-   // 3 winkelpand: grote etalage beneden, klein boven
-   [c=>{c.fillStyle='#ddd6d0';c.fillRect(0,0,256,256);for(let i=0;i<4;i++)for(let j=0;j<3;j++){const x=i*64,y=j*64;c.fillStyle='#3a3340';c.fillRect(x+20,y+14,24,34);c.fillStyle='#1c1724';c.fillRect(x+22,y+16,20,30)}
-     c.fillStyle='#2a2430';c.fillRect(0,192,256,64);for(let i=0;i<4;i++){c.fillStyle='#14121a';c.fillRect(i*64+4,202,56,50)}c.fillStyle='#55505a';c.fillRect(0,188,256,8)},
-    c=>{for(let i=0;i<4;i++)for(let j=0;j<3;j++)if(lit(i,j,17)){c.fillStyle=LC(i,j);c.fillRect(i*64+22,j*64+16,20,30)}for(let i=0;i<4;i++){c.fillStyle=['#fff1c8','#ffd27a','#d8f0ff','#ffe0f0'][Math.floor(hash(i,5,5)*4)];c.fillRect(i*64+4,202,56,50)}}]];
-  const TEX=STY.map(([d,e])=>{const a=canvasTex(256,256,d),b=canvasTex(256,256,c=>{c.fillStyle='#000';c.fillRect(0,0,256,256);e(c)});for(const t of [a,b])t.wrapS=t.wrapT=THREE.RepeatWrapping;return [a,b]});
+  const STY=FACADES.map(f=>[c=>f(c,false),c=>f(c,true)]);
+  const TEX=STY.map(([d,e])=>{const a=canvasTex(512,512,d),b=canvasTex(512,512,c=>{c.fillStyle='#000';c.fillRect(0,0,512,512);e(c)});for(const t of [a,b])t.wrapS=t.wrapT=THREE.RepeatWrapping;b.generateMipmaps=true;return [a,b]});
   const FAC=['#b0705a','#c9a27e','#d8d0c4','#9a8f8a','#8a5a48','#c4b49c','#a08070','#e8e2d6','#b8c4c8','#a8b89a','#d8c08a','#c08a7a','#f0ece4','#8a7a90'].map(c=>new THREE.Color(c));
   const ROOF=['#7a6070','#8a6658','#66607a','#76747e','#8a5650'].map(c=>new THREE.Color(c));
-  const WS=STY.map(()=>[[],[],[]]),RP=[],RC=[];
+  const WS=STY.map(()=>[[],[],[]]),RP=[],RC=[],CP=[],CC=[];
   const addB=(e,i,church)=>{
     const p=e.q,n=p.length/2;if(n<3)return;
-    let h=(e.h||5.5+hash(i,n)*7)*1.05*(e.h?1:.85+hash(i,21)*.5);const st=church?0:Math.floor(hash(i,31)*4),[WP,WC,WU]=WS[st];if(church)h=Math.max(h,16);p.h=h;
+    let h=(e.h||5.5+hash(i,n)*7)*1.05*(e.h?1:.85+hash(i,21)*.5);const st=church?1:Math.floor(hash(i,31)*FACADES.length),[WP,WC,WU]=WS[st];if(church)h=Math.max(h,16);p.h=h;
     const fc=church?new THREE.Color('#b8a888'):FAC[Math.floor(hash(i,3)*FAC.length)],rc=church?new THREE.Color('#3a4a5a'):ROOF[Math.floor(hash(i,5)*ROOF.length)];
-    let L=0;
+    let L=0,ar=0;for(let k=0;k<n;k++){const j=(k+1)%n;ar+=p[k*2]*p[j*2+1]-p[j*2]*p[k*2+1]}const sgn=ar>0?1:-1;
     for(let k=0;k<n;k++){const x1=p[k*2],z1=p[k*2+1],x2=p[(k+1)%n*2],z2=p[(k+1)%n*2+1],len=Math.hypot(x2-x1,z2-z1);const u1=L/16,u2=(L+len)/16,v=h/12.8;L+=len;
-      WP.push(x1,0,z1,x2,0,z2,x2,h,z2,x1,0,z1,x2,h,z2,x1,h,z1);WU.push(u1,0,u2,0,u2,v,u1,0,u2,v,u1,v);for(let q=0;q<6;q++)WC.push(fc.r,fc.g,fc.b)}
+      WP.push(x1,0,z1,x2,0,z2,x2,h,z2,x1,0,z1,x2,h,z2,x1,h,z1);if(len>1.2&&!church)ledge(x1,z1,x2,z2,len,h,sgn,fc,CP,CC);WU.push(u1,0,u2,0,u2,v,u1,0,u2,v,u1,v);for(let q=0;q<6;q++)WC.push(fc.r,fc.g,fc.b)}
     const v=[];for(let k=0;k<n;k++)v.push(new THREE.Vector2(p[k*2],p[k*2+1]));
     let tr=[];try{tr=THREE.ShapeUtils.triangulateShape(v,[])}catch(err){}
     if(!church&&!e.f&&roofOf(p,h,rc,RP,RC)){}else if(!church&&e.f&&hash(i,9)<.75&&roofOf(p,h,rc,RP,RC)){}else for(const t of tr)for(const k of t){RP.push(v[k].x,h,v[k].y);RC.push(rc.r,rc.g,rc.b)}
@@ -264,6 +298,7 @@ function buildWorld(m){
   m.bld.forEach((e,i)=>addB(e,i,false));m.church.forEach((e,i)=>addB(e,i,true));
   WS.forEach(([WP,WC,WU],k)=>{if(!WP.length)return;const wm=new THREE.MeshLambertMaterial({map:TEX[k][0],emissiveMap:TEX[k][1],emissive:0xffffff,emissiveIntensity:.9,vertexColors:true,side:THREE.DoubleSide});WINMATS.push(wm);scene.add(new THREE.Mesh(geo(WP,WC,WU),cutMat(wm)))});
   scene.add(new THREE.Mesh(geo(RP,RC),cutMat(new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}))));
+  if(CP.length)scene.add(new THREE.Mesh(geo(CP,CC),cutMat(new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide}))));
 
   // lantaarns
   for(const r of cars){const p=r.p;let acc=0;for(let i=0;i+3<p.length;i+=2){const x1=p[i]/10,z1=p[i+1]/10,x2=p[i+2]/10,z2=p[i+3]/10,len=Math.hypot(x2-x1,z2-z1);if(!len)continue;for(let d=(30-acc%30)%30;d<len;d+=30){const s=(Math.floor((acc+d)/30)%2?1:-1)*(AH(r.w)+(WIDE(r.w)?1.3:.5)),x=x1+(x2-x1)/len*d-(z2-z1)/len*s,z=z1+(z2-z1)/len*d+(x2-x1)/len*s;if(inside(x,z,5)&&!onBr(x,z)&&!blocked(x,z,.3)&&!nearRoad(x,z,.7))lampPos.push([x,z])}acc+=len}}
