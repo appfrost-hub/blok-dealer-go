@@ -38,3 +38,12 @@ Alle personages, bedrijven en gebeurtenissen zijn verzonnen. De legende van de Z
 
 ## Bibliotheken
 - three.js r149 + `GLTFLoader`, `SkeletonUtils` en `meshopt_decoder` uit three.js 0.147 (`lib/`), licentie **MIT**.
+
+## AI-stemmen (map `vox/`)
+Gemaakt met **Piper** (neurale tekst-naar-spraak, rhasspy, licentie MIT), op voorhand offline, en opgeslagen als mp3.
+- Stem `nl rdh (medium)`, Vlaamse mannenstem, dataset r-dh/dutch-vl-tts, licentie **CC0**.
+- Stem `nl nathalie (x-low)`, dataset rhasspy/dataset-voice-nathalie, licentie **CC0**.
+- Stemmen `nl mls_5809` en `nl mls_7432` (low), Multilingual LibriSpeech (openslr.org/94, Pratap e.a., 2020), licentie **CC BY 4.0**.
+
+Opnieuw maken nadat teksten veranderd zijn: `node tools/vox.mjs game.js vox <map-met-piper-en-stemmen>` (nodig: Piper, de 4 stemmen, ffmpeg, npm-pakketten acorn en acorn-walk).
+Zinnen met wisselende inhoud (namen, getallen) gebruiken nog de stem van de gsm of pc.

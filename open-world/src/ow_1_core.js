@@ -155,8 +155,8 @@ function markTick(t){for(const m of MARKS){if(m.g.userData.spr)m.g.userData.spr.
 // ---------- dialogen met ondertitels en stem
 let DLG=null;
 function say(lines,done){if(!lines.length)return done&&done();DLG={lines:lines.slice(),done,i:0};$('owDlg').classList.add('on');dlgShow()}
-function dlgShow(){const [who,txt]=DLG.lines[DLG.i];$('owDlgN').textContent=who;$('owDlgT').textContent=txt;$('owDlgC').innerHTML='';$('owDlgH').style.display='';if(OWS.vox&&who!=='Robke'&&who!==''&&!who.startsWith('📱'))speak(who,txt);else if(OWS.vox&&who==='Robke')speak('Robke',txt)}
-function dlgNext(){if(!DLG||DLG.choice)return;DLG.i++;if(DLG.i>=DLG.lines.length){const d=DLG.done;DLG=null;$('owDlg').classList.remove('on');try{speechSynthesis.cancel()}catch(e){}d&&d()}else dlgShow()}
+function dlgShow(){const [who,txt]=DLG.lines[DLG.i];const nx=DLG.lines[DLG.i+1];if(nx)voxPre(nx[1]);$('owDlgN').textContent=who;$('owDlgT').textContent=txt;$('owDlgC').innerHTML='';$('owDlgH').style.display='';if(OWS.vox&&who!=='Robke'&&who!==''&&!who.startsWith('📱'))speak(who,txt);else if(OWS.vox&&who==='Robke')speak('Robke',txt)}
+function dlgNext(){if(!DLG||DLG.choice)return;DLG.i++;if(DLG.i>=DLG.lines.length){const d=DLG.done;DLG=null;$('owDlg').classList.remove('on');voxStop();d&&d()}else dlgShow()}
 $('owDlg').addEventListener('click',e=>{if(e.target.closest('button'))return;dlgNext()});
 addEventListener('keydown',e=>{if(DLG&&!DLG.choice&&(e.key===' '||e.key==='Enter'||e.key.toLowerCase()==='e')){e.stopImmediatePropagation();dlgNext()}},true);
 function ask(who,q,opts,cb){DLG={lines:[[who,q]],i:0,choice:true};$('owDlg').classList.add('on');$('owDlgN').textContent=who;$('owDlgT').textContent=q;$('owDlgH').style.display='none';if(OWS.vox)speak(who,q);

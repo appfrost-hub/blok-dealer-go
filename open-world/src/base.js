@@ -897,9 +897,21 @@ function accentTxt(n,t){t=t.replace(/[“”"]/g,'').replace(/[^\p{L}\p{N}\s.,!?
   if(MARN.has(n)){sub([[/\bniet\b/gi,'nie'],[/\bwat\b/gi,'wa'],[/\bbroer\b/gi,'brrroer'],[/\bgoed\b/gi,'goe']]);if(r()<.45)t=['Wollah, ','Wesh, ','Kijk, khoya, ','Ewa, '][r()*4|0]+t.charAt(0).toLowerCase()+t.slice(1);if(r()<.45)t=t.replace(/[.!?]*$/,'')+[', broer.',', wollah.',', khoya.'][r()*3|0]}
   else{sub([[/\bniet\b/gi,'nie'],[/\bwat\b/gi,'wa'],[/\bgoed\b/gi,'goe'],[/\bmaar\b/gi,'mor'],[/\bheel\b/gi,'hiel'],[/\bhebt\b/gi,'hedde'],[/\bzijt\b/gi,'zedde'],[/\bAllez\b/g,'Allei'],[/\ballez\b/g,'allei'],[/\book\b/gi,'ok']]);if(r()<.4)t=['Allei, ','Awel, ','Zeg, '][r()*3|0]+t.charAt(0).toLowerCase()+t.slice(1);if(r()<.5)t=t.replace(/[.!?]*$/,'')+[', zenne.',', seg.',', é.'][r()*3|0]}
   return t}
-function speak(n,txt){try{if(!SND.sfx||!SND.vox||!window.speechSynthesis||!txt)return;const fem=FEMN.has(n),mar=MARN.has(n),h=hash(n.length,n.charCodeAt(0),3);
+// ---------- AI-stemmen: vooraf gemaakte Piper-opnames (vox/), anders de stem van de gsm/pc
+const VOX={ids:null,buf:new Map(),src:null,tok:0,el:null};
+fetch('vox/index.json').then(r=>r.json()).then(a=>{VOX.ids=new Set(a)}).catch(()=>{});
+function voxId(s){let h=0x811c9dc5;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,0x01000193)}return(h>>>0).toString(36)}
+function voxHas(t){return !!(VOX.ids&&t&&VOX.ids.has(voxId(t)))}
+function voxGet(id){if(!VOX.buf.has(id)){const pr=fetch('vox/'+id+'.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>new Promise((ok,no)=>AC.decodeAudioData(b,ok,no)));pr.catch(()=>VOX.buf.delete(id));VOX.buf.set(id,pr);if(VOX.buf.size>40)VOX.buf.delete(VOX.buf.keys().next().value)}return VOX.buf.get(id)}
+function voxPre(t){if(AC&&voxHas(t))voxGet(voxId(t))}
+function voxStop(){VOX.tok++;try{VOX.src&&VOX.src.stop()}catch(e){}VOX.src=null;if(VOX.el){VOX.el.pause();VOX.el=null}try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}}
+function voxPlay(t){if(!voxHas(t))return false;const id=voxId(t);voxStop();const tk=VOX.tok;
+  if(AC&&SFX){if(AC.state!=='running')AC.resume().catch(()=>{});voxGet(id).then(b=>{if(tk!==VOX.tok)return;const s=AC.createBufferSource(),g=AC.createGain();g.gain.value=1.25;s.buffer=b;s.connect(g).connect(SFX);s.start();VOX.src=s;s.onended=()=>{if(VOX.src===s)VOX.src=null}}).catch(()=>{})}
+  else{const a=new Audio('vox/'+id+'.mp3');a.volume=Math.min(1,SND.sv+.1);a.play().catch(()=>{});VOX.el=a}
+  return true}
+function speak(n,txt){try{if(!SND.sfx||!SND.vox||!txt)return;if(voxPlay(txt))return;if(!window.speechSynthesis)return;const fem=FEMN.has(n),mar=MARN.has(n),h=hash(n.length,n.charCodeAt(0),3);
   const vp=owVoice(n),F=vp?vp.fem:fem,u=new SpeechSynthesisUtterance(accentTxt(n,txt)),v=owPickVoice(F,vp?vp.vi:0)||pickVoice(F);if(v){u.voice=v;u.lang=v.lang}else u.lang='nl-BE';
-  if(vp){u.rate=vp.r;u.pitch=vp.p}else{u.rate=(mar?1.06:.9)+h*.08;u.pitch=(F?1.18:mar?.88:.76)+h*.14}u.volume=Math.min(1,SND.sv+.1);speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+  if(vp){u.rate=vp.r;u.pitch=vp.p}else{u.rate=(mar?1.06:.9)+h*.08;u.pitch=(F?1.18:mar?.88:.76)+h*.14}u.volume=Math.min(1,SND.sv+.1);voxStop();speechSynthesis.speak(u)}catch(e){}}
 if(window.speechSynthesis)speechSynthesis.getVoices();
 
 // ================= binnen: kebabzaak, garage, coffeeshop
