@@ -1,6 +1,6 @@
-# Blok Dealer Go
+# Seffes Dealen
 
-Een 3D-straatgame in het centrum van Geel, voor op je gsm.
+*Nen deal in de Kempen.* Een 3D-straatgame in het centrum van Geel, voor op je gsm. Je speelt alleen liggend (horizontaal); op gsm start het schermvullend en liggend op.
 
 **Spelen:** https://appfrost-hub.github.io/blok-dealer-go/
 

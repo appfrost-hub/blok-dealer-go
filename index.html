@@ -3,8 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Blok Dealer Go</title>
-<meta name="claude:search" content="Een 3D-straatgame met eigen muziek (lo-fi, drum and bass en dub) en geluidseffecten in het nachtelijke centrum van Geel (België), gebouwd op een echte kaart uit OpenStreetMap met bredere straten. Je loopt met een zwevende joystick, A- en B-knoppen zoals een oude handheld, raapt munten, koopt verzonnen wietstrains bij dealers aan 10 munten per gram en verkoopt aan klanten voor respect. Met respect koop je wapens in een garage, vanaf level 5 kun je auto's stelen met een tool die ergens op de kaart ligt, en politie met een zichtcirkel achtervolgt en beschiet je. Er is ook een coffeeshop om te chillen en te smoken.">
+<title>Seffes Dealen</title>
+<meta name="screen-orientation" content="landscape">
+<meta name="x5-orientation" content="landscape">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#141019">
+<link rel="manifest" href="manifest.json">
+<meta name="claude:search" content="Seffes Dealen: een 3D-straatgame (alleen liggend te spelen) met eigen muziek (lo-fi, drum and bass en dub) en geluidseffecten in het nachtelijke centrum van Geel (België), gebouwd op een echte kaart uit OpenStreetMap met bredere straten. Je loopt met een zwevende joystick, A- en B-knoppen zoals een oude handheld, raapt munten, koopt verzonnen wietstrains bij dealers aan 10 munten per gram en verkoopt aan klanten voor respect. Met respect koop je wapens in een garage, vanaf level 5 kun je auto's stelen met een tool die ergens op de kaart ligt, en politie met een zichtcirkel achtervolgt en beschiet je. Er is ook een coffeeshop om te chillen en te smoken.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Rubik:wght@400;600;800&family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
 <style>
@@ -164,6 +170,40 @@ button.pill{background:#3d3050;color:#ffcf3f;pointer-events:auto}
 #bigmap .bmh{font:10px var(--px);color:#ffcf3f;margin-bottom:8px;order:-1}
 #bigmap .bml{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:8px;font:17px var(--vt);color:#f6f1ff}
 #mini{pointer-events:auto!important;cursor:pointer}
+
+/* ===== liggend spelen op gsm ===== */
+#go,#turn{position:fixed;inset:0;z-index:40;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;padding:24px;background:rgba(14,10,18,.97);color:#f6f1ff}
+#go.on,#turn.on{display:flex}
+#go h1{font-size:clamp(16px,5vw,28px);color:#8ee05a}
+#go p,#turn p{margin:0;color:#c3b6d4;font:20px/1.2 var(--vt);max-width:420px}
+#go .btn{font-size:14px;min-height:60px;padding:0 28px}
+#turn svg{width:96px;height:96px;animation:turnA 2.2s ease-in-out infinite}
+@keyframes turnA{0%,25%{transform:rotate(0)}55%,100%{transform:rotate(-90deg)}}
+#turn h2{color:#ffcf3f}
+#go .sub,#load .sub{color:#ffcf3f;font:9px/1.6 var(--px);margin-top:-8px}
+#turn{z-index:41}
+@media(prefers-reduced-motion:reduce){#turn svg{animation:none;transform:rotate(-90deg)}}
+@media (orientation:landscape) and (max-height:540px){
+  .top{align-items:flex-start;padding-left:max(10px,env(safe-area-inset-left));padding-right:110px;gap:4px}
+  .top>.row:first-child{width:auto;max-width:min(560px,70vw);padding:3px 4px}
+  .bars{width:min(300px,45vw);gap:6px}
+  .bar{height:10px}
+  #near{font-size:18px;padding:2px 8px;max-width:60vw}
+  #tut{max-width:60vw;font-size:16px}
+  .top .row{justify-content:flex-start}
+  #mini{top:max(8px,env(safe-area-inset-top));width:84px;height:84px}
+  #prompt{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 66px)}
+  .pad{transform:scale(.9);transform-origin:right bottom}
+  #wpn{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 176px)}
+  #nowP{max-width:min(420px,50vw);bottom:calc(max(4px,env(safe-area-inset-bottom)) + 8px)}
+  #hint{max-width:34vw}
+  .card{width:min(760px,100%);max-height:94dvh;padding:12px 16px max(12px,env(safe-area-inset-bottom))}
+  .dhead{margin-bottom:6px}
+  .dhead svg{width:60px;height:60px}
+  .st{padding:8px 0}
+  #bigCv{width:min(96vw,100vh - 70px);height:min(96vw,100vh - 70px)}
+  #bigmap .bmh{margin-bottom:4px}#bigmap .bml{margin-top:4px}
+}
 </style>
 </head>
 <body>
@@ -201,7 +241,7 @@ button.pill{background:#3d3050;color:#ffcf3f;pointer-events:auto}
 <div id="fade"></div>
 <div id="bigmap"><canvas id="bigCv"></canvas><div class="bmh">KAART · sleep = schuiven · tik = sluiten</div><div class="bml"><span style="color:#8ee05a">● dealer</span><span style="color:#6fd3ff">● klant</span><span style="color:#ffa53a">● zaak</span><span style="color:#ff3a4a">● politie</span><span>▲ jij</span></div></div>
 <div id="osm">Kaart: © OpenStreetMap-bijdragers</div>
-<div id="load"><div><h1>BLOK DEALER GO</h1><p id="loadT">Geel wordt gebouwd…</p></div></div>
+<div id="load"><div><h1>SEFFES DEALEN</h1><p class="sub">Nen deal in de Kempen</p><p id="loadT">Geel wordt gebouwd…</p></div></div>
 
 <div class="sheet" id="deal"><div class="card" id="dealCard"></div></div>
 <div class="sheet" id="shop"><div class="card" id="shopCard"></div></div>
@@ -210,6 +250,31 @@ button.pill{background:#3d3050;color:#ffcf3f;pointer-events:auto}
 <div class="sheet" id="keb"><div class="card" id="kebCard"></div></div>
 <div class="sheet" id="dead"><div class="card" id="deadCard"></div></div>
 
+<div id="go"><h1>SEFFES DEALEN</h1><p class="sub">Nen deal in de Kempen</p><p>Het spel draait liggend en vult je hele scherm.</p><button class="btn" id="goBtn">▶ Spelen</button></div>
+<div id="turn"><svg viewBox="0 0 64 64" fill="none" stroke="#8ee05a" stroke-width="4"><rect x="18" y="4" width="28" height="56" rx="5"/><path d="M28 52h8"/></svg><h2>Draai je gsm</h2><p>Seffes Dealen speel je alleen liggend.</p></div>
+<script>
+(function(){
+  // Op gsm/tablet: liggend en schermvullend opstarten.
+  var touch=matchMedia('(pointer:coarse)').matches||('ontouchstart' in window);
+  if(!touch)return;
+  var go=document.getElementById('go'),turn=document.getElementById('turn'),gestart=false;
+  var land=matchMedia('(orientation:landscape)');
+  function check(){turn.classList.toggle('on',gestart&&!land.matches)}
+  (land.addEventListener?land.addEventListener('change',check):land.addListener(check));
+  addEventListener('resize',check);
+  function lock(){try{var o=screen.orientation;if(o&&o.lock)return o.lock('landscape').catch(function(){})}catch(e){}}
+  function start(){
+    gestart=true;go.classList.remove('on');
+    var d=document.documentElement,f=d.requestFullscreen||d.webkitRequestFullscreen;
+    var p=null;try{p=f&&f.call(d,{navigationUI:'hide'})}catch(e){}
+    if(p&&p.then)p.then(lock,lock);else lock();
+    setTimeout(check,400);check();
+  }
+  document.getElementById('goBtn').addEventListener('click',start);
+  document.addEventListener('fullscreenchange',function(){if(document.fullscreenElement)lock()});
+  go.classList.add('on');
+})();
+</script>
 <script src="three.min.js"></script>
 <script src="game.js"></script>
 </body>
