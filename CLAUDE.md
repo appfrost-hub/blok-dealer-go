@@ -4,7 +4,7 @@ Antwoord de gebruiker in het Nederlands (Vlaanderen), simpel uitgelegd; hij is g
 
 ## Werkwijze
 - Werk altijd rechtstreeks in deze repo, op `main`. Na elke aanpassing: commit + push. GitHub Pages zet de site dan vanzelf online: https://appfrost-hub.github.io/blok-dealer-go/
-- Alleen liggend spelen: startknop `#go` (schermvullend + `screen.orientation.lock`), draai-scherm `#turn`, CSS onder "liggend spelen op gsm", `manifest.json`.
+- Alleen liggend spelen: startknop `#go` (schermvullend + `screen.orientation.lock`), draai-scherm `#turn`, CSS onder "liggend spelen op gsm", `manifest.json`. Liggend krijgt elk venster (deal/shop/gar/stash/keb) een vaste sluitknop `.xClose` die de eigen terug-knop van het venster aanklikt.
 - Geen build: `index.html` (HUD/CSS), `game.js` (alle spelcode, three.js r149 in `three.min.js`), `geel3d.json` (kaart van Geel uit OpenStreetMap, decimeter-ints).
 - Testen: `python3 -m http.server` in de repo, kopie van game.js met `window.E=s=>eval(s);` vóór `requestAnimationFrame(tick);` (game.js zit in een functie-scope), Playwright met SwiftShader. Testkopieën nooit committen.
 

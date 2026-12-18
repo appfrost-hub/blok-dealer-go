@@ -182,6 +182,7 @@ button.pill{background:#3d3050;color:#ffcf3f;pointer-events:auto}
 #turn h2{color:#ffcf3f}
 #go .sub,#load .sub{color:#ffcf3f;font:9px/1.6 var(--px);margin-top:-8px}
 #turn{z-index:41}
+.xClose{display:none;position:fixed;z-index:7;top:12px;right:max(12px,calc(50% - 372px));width:48px;height:48px;place-items:center;border:3px solid #000;background:#ff4a5e;color:#fff;font:900 26px/1 Arial,sans-serif;cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,.5)}
 @media(prefers-reduced-motion:reduce){#turn svg{animation:none;transform:rotate(-90deg)}}
 @media (orientation:landscape) and (max-height:540px){
   .top{align-items:flex-start;padding-left:max(10px,env(safe-area-inset-left));padding-right:110px;gap:4px}
@@ -193,7 +194,10 @@ button.pill{background:#3d3050;color:#ffcf3f;pointer-events:auto}
   .top .row{justify-content:flex-start}
   #mini{top:max(8px,env(safe-area-inset-top));width:84px;height:84px}
   #prompt{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 66px)}
-  .pad{transform:scale(.9);transform-origin:right bottom}
+  .pad{transform:scale(.9);transform-origin:right bottom;right:max(26px,env(safe-area-inset-right));bottom:max(24px,env(safe-area-inset-bottom))}
+  #wpn{right:max(26px,env(safe-area-inset-right))}
+  .card{max-height:calc(100dvh - 10px)}
+  .xClose{display:grid}
   #wpn{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 176px)}
   #nowP{max-width:min(420px,50vw);bottom:calc(max(4px,env(safe-area-inset-bottom)) + 8px)}
   #hint{max-width:34vw}
@@ -274,6 +278,15 @@ button.pill{background:#3d3050;color:#ffcf3f;pointer-events:auto}
   document.addEventListener('fullscreenchange',function(){if(document.fullscreenElement)lock()});
   go.classList.add('on');
 })();
+</script>
+<script>
+// Liggend: vaste sluitknop op elk venster (de eigen terug-knop staat vaak ver onderaan).
+['deal','shop','gar','stash','keb'].forEach(function(id){
+  var sh=document.getElementById(id),x=document.createElement('button');
+  x.className='xClose';x.type='button';x.setAttribute('aria-label','Sluiten');x.textContent='X';
+  x.addEventListener('click',function(e){e.stopPropagation();var b=sh.querySelector('#leave,#leaveShop,#leaveGar,#closeStash,#leaveKeb');if(b)b.click()});
+  sh.appendChild(x);
+});
 </script>
 <script src="three.min.js"></script>
 <script src="game.js"></script>
