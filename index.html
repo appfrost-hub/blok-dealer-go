@@ -51,7 +51,7 @@ button.pill{pointer-events:auto;cursor:pointer;font-family:inherit}
 #bB{right:92px;bottom:10px;width:70px;height:70px;background:#7b1fa2}
 #bF{right:96px;bottom:104px;width:62px;height:62px;background:#e64a19;display:none}
 #bF svg{width:30px;height:30px;display:block;margin:auto}
-#wpn{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:calc(max(18px,env(safe-area-inset-bottom)) + 196px);z-index:3;display:none}
+#wpn{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:calc(max(18px,env(safe-area-inset-bottom)) + 206px);z-index:3;display:none}
 .gb small{display:block;font:10px Rubik,sans-serif;opacity:.8;margin-top:-3px}
 #toast{position:fixed;left:50%;top:40%;transform:translate(-50%,10px);opacity:0;z-index:4;background:var(--pan);border:2px solid var(--leaf);border-radius:12px;padding:9px 16px;font-weight:600;transition:.25s;pointer-events:none;max-width:86vw;text-align:center}
 #toast.on{opacity:1;transform:translate(-50%,0)}
@@ -198,7 +198,7 @@ button.pill{background:#3d3050;color:#ffcf3f;pointer-events:auto}
   #wpn{right:max(26px,env(safe-area-inset-right))}
   .card{max-height:calc(100dvh - 10px)}
   .xClose{display:grid}
-  #wpn{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 176px)}
+  #wpn{bottom:calc(max(24px,env(safe-area-inset-bottom)) + 184px)}
   #nowP{max-width:min(420px,50vw);bottom:calc(max(4px,env(safe-area-inset-bottom)) + 8px)}
   #hint{max-width:34vw}
   .card{width:min(760px,100%);max-height:94dvh;padding:12px 16px max(12px,env(safe-area-inset-bottom))}
@@ -208,11 +208,49 @@ button.pill{background:#3d3050;color:#ffcf3f;pointer-events:auto}
   #bigCv{width:min(96vw,100vh - 70px);height:min(96vw,100vh - 70px)}
   #bigmap .bmh{margin-bottom:4px}#bigmap .bml{margin-top:4px}
 }
+
+/* ===== mikken met scope ===== */
+#bZ{right:6px;bottom:144px;width:54px;height:54px;background:#1f7a8c;display:none;padding:0}
+#bZ svg{width:24px;height:24px;display:block;margin:2px auto 0}
+#bZ small{font:13px var(--vt);margin-top:-2px}
+#bZ.act{background:#ffcf3f}#bZ.act svg{stroke:#141019}#bZ.act small{color:#141019}
+#scope{position:fixed;inset:0;z-index:1;pointer-events:none;display:none;
+  background:radial-gradient(circle closest-side at 50% 50%,transparent 0 90%,#0b0b0b 90.6% 93%,#000 93.4%)}
+#scope.on{display:block}
+#scope .lens{position:absolute;left:50%;top:50%;width:94vmin;height:94vmin;margin:-47vmin 0 0 -47vmin;border-radius:50%;
+  box-shadow:inset 0 0 50px 14px rgba(0,0,0,.85),inset 0 0 0 2px rgba(120,200,255,.18);background:radial-gradient(circle at 38% 32%,rgba(170,220,255,.07),transparent 45%)}
+#scope .sh,#scope .sv{position:absolute;left:50%;top:50%;background:#000}
+#scope .sh{width:90vmin;height:2px;margin:-1px 0 0 -45vmin;background:linear-gradient(90deg,#000 0 30%,rgba(0,0,0,.95) 30% 47%,transparent 47% 53%,rgba(0,0,0,.95) 53% 70%,#000 70%);
+ }
+#scope .sv{height:90vmin;width:2px;margin:-45vmin 0 0 -1px;background:linear-gradient(180deg,#000 0 30%,rgba(0,0,0,.95) 30% 47%,transparent 47% 53%,rgba(0,0,0,.95) 53% 70%,#000 70%)}
+#scope .sh::before,#scope .sh::after,#scope .sv::before,#scope .sv::after{content:"";position:absolute;background:#000}
+#scope .sh::before{left:0;top:-3px;width:28%;height:8px}#scope .sh::after{right:0;top:-3px;width:28%;height:8px}
+#scope .sv::before{top:0;left:-3px;height:28%;width:8px}#scope .sv::after{bottom:0;left:-3px;height:28%;width:8px}
+#scope .dot{position:absolute;left:50%;top:50%;width:5px;height:5px;margin:-2.5px 0 0 -2.5px;border-radius:50%;background:#ff2a3a;box-shadow:0 0 6px #ff2a3a}
+#scope .sgr{display:none;position:absolute;left:50%;top:50%;width:18vmin;height:18vmin;margin:-9vmin 0 0 -9vmin;border:2px solid rgba(255,60,70,.7);border-radius:50%}
+#scope[data-w=shotgun] .sgr{display:block}
+#scope[data-w=uzi] .dot,#scope[data-w=pistol] .dot{width:7px;height:7px;margin:-3.5px 0 0 -3.5px}
+#scAmmo{position:absolute;left:50%;bottom:5vmin;transform:translateX(-50%);font:10px var(--px);color:#ffcf3f;text-shadow:0 2px 0 #000;white-space:nowrap}
+#scope.fl::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 50% 75%,rgba(255,190,90,.35),transparent 60%);animation:mfl .09s linear forwards}
+@keyframes mfl{to{opacity:0}}
+#hm{position:fixed;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;z-index:2;pointer-events:none;opacity:0}
+#hm::before,#hm::after{content:"";position:absolute;left:50%;top:0;width:3px;height:100%;margin-left:-1.5px;background:linear-gradient(#fff 0 35%,transparent 35% 65%,#fff 65%);transform:rotate(45deg)}
+#hm::after{transform:rotate(-45deg)}
+#hm.on{animation:hmA .35s ease-out}
+#hm.kill::before,#hm.kill::after,#hm.head::before,#hm.head::after{background:linear-gradient(#ff3a4a 0 35%,transparent 35% 65%,#ff3a4a 65%)}
+@keyframes hmA{0%{opacity:1;transform:scale(1.5)}60%{opacity:1;transform:scale(1)}100%{opacity:0}}
+#hmT{position:fixed;left:50%;top:calc(50% + 34px);transform:translateX(-50%);z-index:2;pointer-events:none;font:11px var(--px);color:#ff3a4a;text-shadow:0 2px 0 #000;opacity:0;white-space:nowrap}
+#hmT.on{animation:hmTA .9s ease-out}
+@keyframes hmTA{0%,60%{opacity:1}100%{opacity:0}}
+body.aiming #prompt,body.aiming #hint,body.aiming #osm{display:none!important}
+@media(prefers-reduced-motion:reduce){#scope.fl::after{animation:none;opacity:0}}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="touch"></div>
+<div id="scope"><div class="lens"></div><i class="sh"></i><i class="sv"></i><i class="dot"></i><i class="sgr"></i><b id="scAmmo"></b></div>
+<div id="hm"></div><div id="hmT"></div>
 <div id="hit"></div>
 
 <div class="top">
@@ -236,6 +274,7 @@ button.pill{background:#3d3050;color:#ffcf3f;pointer-events:auto}
 <div id="hint">Raak het scherm ergens aan om te lopen</div>
 <button class="pill" id="wpn"></button>
 <div class="pad">
+  <button class="gb" id="bZ" aria-label="Mikken met scope"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2"><circle cx="12" cy="12" r="9"/><path d="M12 3v6M12 15v6M3 12h6M15 12h6"/><circle cx="12" cy="12" r="1.3" fill="#fff"/></svg><small>mik</small></button>
   <button class="gb" id="bF" aria-label="Schieten"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4"><circle cx="12" cy="12" r="7"/><path d="M12 1v6M12 17v6M1 12h6M17 12h6"/></svg></button>
   <button class="gb" id="bB" aria-label="Sprinten">B<small>sprint</small></button>
   <button class="gb" id="bA" aria-label="Actie">A<small>actie</small></button>

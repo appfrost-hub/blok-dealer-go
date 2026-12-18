@@ -14,6 +14,7 @@ Antwoord de gebruiker in het Nederlands (Vlaanderen), simpel uitgelegd; hij is g
 - Verkeer: `navBuild` (NAV + SPOTS), `astar`, `carTrip/carPark/carDrive`, `carTraffic`.
 - Figuren: `human()`, `hero()`; wandelaars `stroll()` (blijven op hun kant, `e.sd`).
 - Pijlen: alleen dichtste dealer + dichtste activiteit.
+- Wapens/mikken: `WEAP` (pistol, uzi, shotgun, sniper), `ZOOM/KICK/PEL`. MIK-knop `#bZ` (of C / rechtermuisklik) = `aimSet()`: eerste persoon door scope (`#scope` in index.html), `aimCam`, rechts slepen = rondkijken (`AIM.lid`), links = langzaam lopen. `fireScope` schiet een straal vanuit het midden van het dradenkruis (muren via `blocked`, agenten als cilinder `COPH`, hoofd = bovenste 20% = x2,2 schade), daarna `recoil()`. Heupvuur zonder scope mikt nog automatisch. Treffers: `hitCop` + hitmarker `#hm/#hmT`.
 
 ## Open-wereldversie "De Zilveren Klok" (map `open-world/`)
 - Speelbaar op https://appfrost-hub.github.io/blok-dealer-go/open-world/ . Het originele spel (root) blijft onaangeroerd; reservekopie in branch `origineel-v1`.
