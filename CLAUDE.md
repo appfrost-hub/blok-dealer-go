@@ -4,7 +4,7 @@ Antwoord de gebruiker in het Nederlands (Vlaanderen), simpel uitgelegd; hij is g
 
 ## Werkwijze
 - Werk altijd rechtstreeks in deze repo, op `main`. Na elke aanpassing: commit + push. GitHub Pages zet de site dan vanzelf online: https://appfrost-hub.github.io/blok-dealer-go/
-- Alleen liggend spelen: startknop `#go` (schermvullend + `screen.orientation.lock`), draai-scherm `#turn`, CSS onder "liggend spelen op gsm", `manifest.json`. Liggend krijgt elk venster (deal/shop/gar/stash/keb) een vaste sluitknop `.xClose` die de eigen terug-knop van het venster aanklikt.
+- Altijd liggend op gsm/tablet: script in `<head>` van index.html (`fit()`) zet `html.rot` als het scherm rechtop staat; dan wordt `body` 90° gedraaid (CSS). `html.land` = liggende gsm-indeling (vervangt de oude media query). Alle vw/vh/vmin in de CSS zijn `calc(var(--vw)*N)` enz. (bij `rot` omgewisseld). In game.js: `LW()/LH()` = logische schermmaat, `TP(e)` = aanraakpunt omgerekend; nooit rechtstreeks `innerWidth`/`clientX` gebruiken. Eerste aanraking op Android: schermvullend + `screen.orientation.lock`. Liggend krijgt elk venster een vaste sluitknop `.xClose`.
 - Geen build: `index.html` (HUD/CSS), `game.js` (alle spelcode, three.js r149 in `three.min.js`), `geel3d.json` (kaart van Geel uit OpenStreetMap, decimeter-ints).
 - Testen: `python3 -m http.server` in de repo, kopie van game.js met `window.E=s=>eval(s);` vóór `requestAnimationFrame(tick);` (game.js zit in een functie-scope), Playwright met SwiftShader. Testkopieën nooit committen.
 
