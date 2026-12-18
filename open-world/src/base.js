@@ -82,7 +82,9 @@ const cam=new THREE.PerspectiveCamera(52,1,1,400);
 const HEMI=new THREE.HemisphereLight(0xa89ad0,0x3a2d46,1.15);scene.add(HEMI);
 const moon=new THREE.DirectionalLight(0xbcc6ff,.55);moon.position.set(-40,80,30);scene.add(moon);
 const plight=new THREE.PointLight(0xffd9a0,1.1,26);scene.add(plight);
-function size(){const w=innerWidth,h=innerHeight;R.setSize(w,h,false);postSize(w,h);cam.aspect=w/h;cam.fov=w<h?64:50;cam.updateProjectionMatrix()}
+const ROTD=()=>document.documentElement.classList.contains('rot'),LW=()=>ROTD()?innerHeight:innerWidth,LH=()=>ROTD()?innerWidth:innerHeight;
+function TP(e){return ROTD()?{x:e.clientY,y:innerWidth-e.clientX}:{x:e.clientX,y:e.clientY}}
+function size(){const w=LW(),h=LH();R.setSize(w,h,false);postSize(w,h);cam.aspect=w/h;cam.fov=w<h?64:50;cam.updateProjectionMatrix()}
 addEventListener('resize',size);size();
 const MAT=c=>new THREE.MeshLambertMaterial({color:c});
 function geo(p,c,u){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));if(c&&c.length)g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));if(u&&u.length)g.setAttribute('uv',new THREE.Float32BufferAttribute(u,2));g.computeVertexNormals();return g}
@@ -513,8 +515,8 @@ function spawnCoin(){const p=roadSpot(8,260);coins.push({...p,big:Math.random()<
 // ================= invoer
 const inp={x:0,y:0},keys={};let jid=null,jx=0,jy=0,sprint=false,fireHeld=false;
 const joyB=$('joyB'),joyK=$('joyK');
-$('touch').addEventListener('pointerdown',e=>{if(jid!==null||busy)return;jid=e.pointerId;jx=e.clientX;jy=e.clientY;joyB.style.left=jx+'px';joyB.style.top=jy+'px';joyB.style.display='block';joyK.style.transform='';$('touch').setPointerCapture(jid);$('hint').style.display='none';audio()});
-$('touch').addEventListener('pointermove',e=>{if(e.pointerId!==jid)return;let dx=e.clientX-jx,dy=e.clientY-jy;const m=Math.hypot(dx,dy),max=52;if(m>max){dx*=max/m;dy*=max/m}joyK.style.transform=`translate(${dx}px,${dy}px)`;inp.x=dx/max;inp.y=dy/max});
+$('touch').addEventListener('pointerdown',e=>{if(jid!==null||busy)return;const q=TP(e);jid=e.pointerId;jx=q.x;jy=q.y;joyB.style.left=jx+'px';joyB.style.top=jy+'px';joyB.style.display='block';joyK.style.transform='';$('touch').setPointerCapture(jid);$('hint').style.display='none';audio()});
+$('touch').addEventListener('pointermove',e=>{if(e.pointerId!==jid)return;const q=TP(e);let dx=q.x-jx,dy=q.y-jy;const m=Math.hypot(dx,dy),max=52;if(m>max){dx*=max/m;dy*=max/m}joyK.style.transform=`translate(${dx}px,${dy}px)`;inp.x=dx/max;inp.y=dy/max});
 const jEnd=e=>{if(e.pointerId!==jid)return;jid=null;inp.x=inp.y=0;joyB.style.display='none'};
 $('touch').addEventListener('pointerup',jEnd);$('touch').addEventListener('pointercancel',jEnd);
 const hold=(id,on,off)=>{const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();b.classList.add('on');audio();on()});const up=()=>{b.classList.remove('on');off&&off()};b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('pointerleave',up);b.addEventListener('contextmenu',e=>e.preventDefault())};
@@ -906,7 +908,7 @@ function inUpdate(dt,t){const R=ROOMS[P.in];if(!R)return;const m=Math.min(1,Math
 let BIG=null,bigT=0;
 function bigOpen(){if(!M||P.in)return;const el=$('bigmap');el.classList.add('on');pause();bigBase();bigDraw()}
 function bigClose(){$('bigmap').classList.remove('on');resume()}
-function bigBase(){const cv=$('bigCv'),r=cv.getBoundingClientRect(),dpr=Math.min(2,devicePixelRatio||1);cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr);
+function bigBase(){const cv=$('bigCv'),r={width:cv.offsetWidth,height:cv.offsetHeight},dpr=Math.min(2,devicePixelRatio||1);cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr);
   const W=cv.width,H=cv.height,s=Math.min(W,H)/(HALF*2)*.96,IW=Math.ceil((BB[2]-BB[0]+60)*s),IH=Math.ceil((BB[3]-BB[1]+60)*s),ix=(30-BB[0])*s,iz=(30-BB[1])*s;
   const px=Math.max(Math.min(0,W-IW),Math.min(0,W/2-(ix+P.x*s))),pz=Math.max(Math.min(0,H-IH),Math.min(0,H/2-(iz+P.z*s)));
   BIG={s,W,H,IW,IH,ix,iz,px,pz,ox:px+ix,oz:pz+iz,dpr,img:document.createElement('canvas')};BIG.img.width=IW;BIG.img.height=IH;const ox=ix,oz=iz;
@@ -1119,8 +1121,8 @@ function openStash(){if(busy)return;pause();
   <button class="btn ghost" id="closeStash">Terug naar de straat</button><button class="btn ghost" id="reset">Opnieuw beginnen</button>`;
   $('stash').classList.add('on')}
 $('stashBtn').addEventListener('click',()=>{audio();openStash()});
-$('mini').addEventListener('click',()=>{audio();bigOpen()});{const bm=$('bigmap');let d0=null;bm.addEventListener('pointerdown',e=>{d0={x:e.clientX,y:e.clientY,px:BIG&&BIG.px,pz:BIG&&BIG.pz,m:0}});
-  bm.addEventListener('pointermove',e=>{if(!d0||!BIG)return;const dx=e.clientX-d0.x,dy=e.clientY-d0.y;d0.m=Math.max(d0.m,Math.hypot(dx,dy));if(d0.m<8)return;BIG.px=Math.max(Math.min(0,BIG.W-BIG.IW),Math.min(0,d0.px+dx*BIG.dpr));BIG.pz=Math.max(Math.min(0,BIG.H-BIG.IH),Math.min(0,d0.pz+dy*BIG.dpr));bigDraw()});
+$('mini').addEventListener('click',()=>{audio();bigOpen()});{const bm=$('bigmap');let d0=null;bm.addEventListener('pointerdown',e=>{const q=TP(e);d0={x:q.x,y:q.y,px:BIG&&BIG.px,pz:BIG&&BIG.pz,m:0}});
+  bm.addEventListener('pointermove',e=>{if(!d0||!BIG)return;const q=TP(e),dx=q.x-d0.x,dy=q.y-d0.y;d0.m=Math.max(d0.m,Math.hypot(dx,dy));if(d0.m<8)return;BIG.px=Math.max(Math.min(0,BIG.W-BIG.IW),Math.min(0,d0.px+dx*BIG.dpr));BIG.pz=Math.max(Math.min(0,BIG.H-BIG.IH),Math.min(0,d0.pz+dy*BIG.dpr));bigDraw()});
   bm.addEventListener('pointerup',()=>{if(d0&&d0.m<8)bigClose();d0=null});bm.addEventListener('pointercancel',()=>d0=null)}
 $('sndBtn').addEventListener('click',()=>{audio();const el=$('sndPop');el&&el.classList.contains('on')?el.classList.remove('on'):sndPop()});
 addEventListener('pointerdown',()=>audio(),{capture:true});
@@ -1490,7 +1492,7 @@ function makeTool(){
 function start(){
   P.x=M.markt[0]/10;P.z=M.markt[1]/10;if(blocked(P.x,P.z,.5)){const q=roadSpot(0,30,{x:P.x,z:P.z});P.x=q.x;P.z=q.z}
   cam.position.set(P.x,34,P.z+22);
-  P.g=hero();silhouette(P.g);makeSky();camYaw=-Math.PI/2;postInit();postSize(innerWidth,innerHeight);miniInit();
+  P.g=hero();silhouette(P.g);makeSky();camYaw=-Math.PI/2;postInit();postSize(LW(),LH());miniInit();
   ring=new THREE.Mesh(new THREE.RingGeometry(.7,.95,28).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:'#8ee05a',transparent:true,opacity:.8,depthWrite:false}));scene.add(ring);
   coinMesh=new THREE.InstancedMesh(new THREE.CylinderGeometry(.38,.38,.09,16),new THREE.MeshLambertMaterial({color:'#ffcf3f',emissive:'#8a5c00'}),300);coinMesh.frustumCulled=false;scene.add(coinMesh);
   for(let i=0;i<Math.round(200*NPCF);i++)spawnCoin();

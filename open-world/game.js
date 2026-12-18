@@ -82,7 +82,9 @@ const cam=new THREE.PerspectiveCamera(52,1,1,400);
 const HEMI=new THREE.HemisphereLight(0xa89ad0,0x3a2d46,1.15);scene.add(HEMI);
 const moon=new THREE.DirectionalLight(0xbcc6ff,.55);moon.position.set(-40,80,30);scene.add(moon);
 const plight=new THREE.PointLight(0xffd9a0,1.1,26);scene.add(plight);
-function size(){const w=innerWidth,h=innerHeight;R.setSize(w,h,false);postSize(w,h);cam.aspect=w/h;cam.fov=w<h?64:50;cam.updateProjectionMatrix()}
+const ROTD=()=>document.documentElement.classList.contains('rot'),LW=()=>ROTD()?innerHeight:innerWidth,LH=()=>ROTD()?innerWidth:innerHeight;
+function TP(e){return ROTD()?{x:e.clientY,y:innerWidth-e.clientX}:{x:e.clientX,y:e.clientY}}
+function size(){const w=LW(),h=LH();R.setSize(w,h,false);postSize(w,h);cam.aspect=w/h;cam.fov=w<h?64:50;cam.updateProjectionMatrix()}
 addEventListener('resize',size);size();
 const MAT=c=>new THREE.MeshLambertMaterial({color:c});
 function geo(p,c,u){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));if(c&&c.length)g.setAttribute('color',new THREE.Float32BufferAttribute(c,3));if(u&&u.length)g.setAttribute('uv',new THREE.Float32BufferAttribute(u,2));g.computeVertexNormals();return g}
@@ -513,8 +515,8 @@ function spawnCoin(){const p=roadSpot(8,260);coins.push({...p,big:Math.random()<
 // ================= invoer
 const inp={x:0,y:0},keys={};let jid=null,jx=0,jy=0,sprint=false,fireHeld=false;
 const joyB=$('joyB'),joyK=$('joyK');
-$('touch').addEventListener('pointerdown',e=>{if(jid!==null||busy)return;jid=e.pointerId;jx=e.clientX;jy=e.clientY;joyB.style.left=jx+'px';joyB.style.top=jy+'px';joyB.style.display='block';joyK.style.transform='';$('touch').setPointerCapture(jid);$('hint').style.display='none';audio()});
-$('touch').addEventListener('pointermove',e=>{if(e.pointerId!==jid)return;let dx=e.clientX-jx,dy=e.clientY-jy;const m=Math.hypot(dx,dy),max=52;if(m>max){dx*=max/m;dy*=max/m}joyK.style.transform=`translate(${dx}px,${dy}px)`;inp.x=dx/max;inp.y=dy/max});
+$('touch').addEventListener('pointerdown',e=>{if(jid!==null||busy)return;const q=TP(e);jid=e.pointerId;jx=q.x;jy=q.y;joyB.style.left=jx+'px';joyB.style.top=jy+'px';joyB.style.display='block';joyK.style.transform='';$('touch').setPointerCapture(jid);$('hint').style.display='none';audio()});
+$('touch').addEventListener('pointermove',e=>{if(e.pointerId!==jid)return;const q=TP(e);let dx=q.x-jx,dy=q.y-jy;const m=Math.hypot(dx,dy),max=52;if(m>max){dx*=max/m;dy*=max/m}joyK.style.transform=`translate(${dx}px,${dy}px)`;inp.x=dx/max;inp.y=dy/max});
 const jEnd=e=>{if(e.pointerId!==jid)return;jid=null;inp.x=inp.y=0;joyB.style.display='none'};
 $('touch').addEventListener('pointerup',jEnd);$('touch').addEventListener('pointercancel',jEnd);
 const hold=(id,on,off)=>{const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();b.classList.add('on');audio();on()});const up=()=>{b.classList.remove('on');off&&off()};b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('pointerleave',up);b.addEventListener('contextmenu',e=>e.preventDefault())};
@@ -906,7 +908,7 @@ function inUpdate(dt,t){const R=ROOMS[P.in];if(!R)return;const m=Math.min(1,Math
 let BIG=null,bigT=0;
 function bigOpen(){if(!M||P.in)return;const el=$('bigmap');el.classList.add('on');pause();bigBase();bigDraw()}
 function bigClose(){$('bigmap').classList.remove('on');resume()}
-function bigBase(){const cv=$('bigCv'),r=cv.getBoundingClientRect(),dpr=Math.min(2,devicePixelRatio||1);cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr);
+function bigBase(){const cv=$('bigCv'),r={width:cv.offsetWidth,height:cv.offsetHeight},dpr=Math.min(2,devicePixelRatio||1);cv.width=Math.round(r.width*dpr);cv.height=Math.round(r.height*dpr);
   const W=cv.width,H=cv.height,s=Math.min(W,H)/(HALF*2)*.96,IW=Math.ceil((BB[2]-BB[0]+60)*s),IH=Math.ceil((BB[3]-BB[1]+60)*s),ix=(30-BB[0])*s,iz=(30-BB[1])*s;
   const px=Math.max(Math.min(0,W-IW),Math.min(0,W/2-(ix+P.x*s))),pz=Math.max(Math.min(0,H-IH),Math.min(0,H/2-(iz+P.z*s)));
   BIG={s,W,H,IW,IH,ix,iz,px,pz,ox:px+ix,oz:pz+iz,dpr,img:document.createElement('canvas')};BIG.img.width=IW;BIG.img.height=IH;const ox=ix,oz=iz;
@@ -1119,8 +1121,8 @@ function openStash(){if(busy)return;pause();
   <button class="btn ghost" id="closeStash">Terug naar de straat</button><button class="btn ghost" id="reset">Opnieuw beginnen</button>`;
   $('stash').classList.add('on')}
 $('stashBtn').addEventListener('click',()=>{audio();openStash()});
-$('mini').addEventListener('click',()=>{audio();bigOpen()});{const bm=$('bigmap');let d0=null;bm.addEventListener('pointerdown',e=>{d0={x:e.clientX,y:e.clientY,px:BIG&&BIG.px,pz:BIG&&BIG.pz,m:0}});
-  bm.addEventListener('pointermove',e=>{if(!d0||!BIG)return;const dx=e.clientX-d0.x,dy=e.clientY-d0.y;d0.m=Math.max(d0.m,Math.hypot(dx,dy));if(d0.m<8)return;BIG.px=Math.max(Math.min(0,BIG.W-BIG.IW),Math.min(0,d0.px+dx*BIG.dpr));BIG.pz=Math.max(Math.min(0,BIG.H-BIG.IH),Math.min(0,d0.pz+dy*BIG.dpr));bigDraw()});
+$('mini').addEventListener('click',()=>{audio();bigOpen()});{const bm=$('bigmap');let d0=null;bm.addEventListener('pointerdown',e=>{const q=TP(e);d0={x:q.x,y:q.y,px:BIG&&BIG.px,pz:BIG&&BIG.pz,m:0}});
+  bm.addEventListener('pointermove',e=>{if(!d0||!BIG)return;const q=TP(e),dx=q.x-d0.x,dy=q.y-d0.y;d0.m=Math.max(d0.m,Math.hypot(dx,dy));if(d0.m<8)return;BIG.px=Math.max(Math.min(0,BIG.W-BIG.IW),Math.min(0,d0.px+dx*BIG.dpr));BIG.pz=Math.max(Math.min(0,BIG.H-BIG.IH),Math.min(0,d0.pz+dy*BIG.dpr));bigDraw()});
   bm.addEventListener('pointerup',()=>{if(d0&&d0.m<8)bigClose();d0=null});bm.addEventListener('pointercancel',()=>d0=null)}
 $('sndBtn').addEventListener('click',()=>{audio();const el=$('sndPop');el&&el.classList.contains('on')?el.classList.remove('on'):sndPop()});
 addEventListener('pointerdown',()=>audio(),{capture:true});
@@ -1490,7 +1492,7 @@ function makeTool(){
 function start(){
   P.x=M.markt[0]/10;P.z=M.markt[1]/10;if(blocked(P.x,P.z,.5)){const q=roadSpot(0,30,{x:P.x,z:P.z});P.x=q.x;P.z=q.z}
   cam.position.set(P.x,34,P.z+22);
-  P.g=hero();silhouette(P.g);makeSky();camYaw=-Math.PI/2;postInit();postSize(innerWidth,innerHeight);miniInit();
+  P.g=hero();silhouette(P.g);makeSky();camYaw=-Math.PI/2;postInit();postSize(LW(),LH());miniInit();
   ring=new THREE.Mesh(new THREE.RingGeometry(.7,.95,28).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:'#8ee05a',transparent:true,opacity:.8,depthWrite:false}));scene.add(ring);
   coinMesh=new THREE.InstancedMesh(new THREE.CylinderGeometry(.38,.38,.09,16),new THREE.MeshLambertMaterial({color:'#ffcf3f',emissive:'#8a5c00'}),300);coinMesh.frustumCulled=false;scene.add(coinMesh);
   for(let i=0;i<Math.round(200*NPCF);i++)spawnCoin();
@@ -1545,17 +1547,17 @@ function dynRes(){const nw=performance.now(),dt=(nw-DYN.t0)/1000;DYN.t0=nw;if(OW
 
 // ---------- extra stijl en schermen (in dezelfde pixelstijl als de rest)
 (function(){const st=document.createElement('style');st.textContent=`
-#owObj{display:none;background:rgba(20,16,25,.92);border:3px solid #ffcf3f;box-shadow:0 0 0 2px #000;padding:4px 10px;font:19px/1.1 var(--vt);color:#f6f1ff;max-width:94vw;text-align:center}
+#owObj{display:none;background:rgba(20,16,25,.92);border:3px solid #ffcf3f;box-shadow:0 0 0 2px #000;padding:4px 10px;font:19px/1.1 var(--vt);color:#f6f1ff;max-width:calc(var(--vw)*94);text-align:center}
 #owObj b{color:#ffcf3f;font:9px var(--px);display:block;margin-bottom:2px}
 #owObj i{font-style:normal;color:#ff9be0}
 #owClock{position:fixed;z-index:2;right:max(10px,env(safe-area-inset-right));top:calc(max(8px,env(safe-area-inset-top)) + 272px);width:76px;text-align:center;font:9px/1.5 var(--px);color:#ffcf3f;background:rgba(20,16,25,.85);border:3px solid #000;pointer-events:none}
 #owMenuB,#owPhoneB{position:fixed;z-index:3;left:max(10px,env(safe-area-inset-left));top:calc(max(8px,env(safe-area-inset-top)) + 190px);width:46px;height:46px;border:3px solid #000;background:#3d3050;color:#ffcf3f;font:16px var(--px);box-shadow:0 4px 0 #000;cursor:pointer}
 #owPhoneB{top:calc(max(8px,env(safe-area-inset-top)) + 244px);font-size:20px}
-#owDlg{position:fixed;z-index:12;left:50%;transform:translateX(-50%);bottom:calc(max(10px,env(safe-area-inset-bottom)) + 8px);width:min(560px,96vw);background:#1f1829;border:4px solid #ffcf3f;box-shadow:0 0 0 3px #000;padding:10px 14px 12px;display:none;cursor:pointer}
+#owDlg{position:fixed;z-index:12;left:50%;transform:translateX(-50%);bottom:calc(max(10px,env(safe-area-inset-bottom)) + 8px);width:min(560px,calc(var(--vw)*96));background:#1f1829;border:4px solid #ffcf3f;box-shadow:0 0 0 3px #000;padding:10px 14px 12px;display:none;cursor:pointer}
 #owDlg.on{display:block}#owDlg h4{margin:0 0 4px;font:10px var(--px);color:#ffcf3f}#owDlg p{margin:0;font:23px/1.15 var(--vt);color:#f6f1ff}#owDlg small{display:block;text-align:right;font:16px var(--vt);color:#c3b6d4;margin-top:4px}
 #owDlg .ch{display:flex;flex-direction:column;gap:8px;margin-top:10px}
 #owBox{position:fixed;inset:0;z-index:14;display:none;align-items:center;justify-content:center;background:rgba(10,6,14,.72);padding:16px}
-#owBox.on{display:flex}#owBox .bx{width:min(520px,100%);max-height:90dvh;overflow:auto;background:#1f1829;border:4px solid #3d3050;box-shadow:0 0 0 3px #000;padding:16px;touch-action:pan-y;user-select:text}
+#owBox.on{display:flex}#owBox .bx{width:min(520px,100%);max-height:calc(var(--vh)*90);overflow:auto;background:#1f1829;border:4px solid #3d3050;box-shadow:0 0 0 3px #000;padding:16px;touch-action:pan-y;user-select:text}
 #owBox h2{color:#ffcf3f;margin:0 0 10px}#owBox p{margin:6px 0;font:21px/1.2 var(--vt);color:#f6f1ff}#owBox .muted{color:#c3b6d4}
 #owBox .col{display:flex;flex-direction:column;gap:8px;margin-top:12px}#owBox .btn{width:100%}
 #owBox .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
@@ -1563,11 +1565,11 @@ function dynRes(){const nw=performance.now(),dt=(nw-DYN.t0)/1000;DYN.t0=nw;if(OW
 #owBox .done{opacity:.55}
 #owBox select{font:18px var(--vt);background:#141019;color:#f6f1ff;border:2px solid #3d3050;padding:4px}
 #owTitle{position:fixed;inset:0;z-index:13;display:none;flex-direction:column;align-items:center;justify-content:space-between;padding:calc(max(16px,env(safe-area-inset-top)) + 20px) 16px calc(max(16px,env(safe-area-inset-bottom)) + 16px);background:linear-gradient(rgba(10,6,14,.7),rgba(10,6,14,.35) 35%,rgba(10,6,14,.9))}
-#owTitle.on{display:flex}#owTitle h1{font:clamp(18px,6vw,34px)/1.3 var(--px);color:#8ee05a;text-align:center;text-shadow:0 4px 0 #000}#owTitle h1 span{display:block;color:#ffcf3f;font-size:.62em;margin-top:6px}
-#owTitle .col{display:flex;flex-direction:column;gap:10px;width:min(340px,90vw)}#owTitle .btn{width:100%;min-height:52px}
+#owTitle.on{display:flex}#owTitle h1{font:clamp(18px,calc(var(--vw)*6),34px)/1.3 var(--px);color:#8ee05a;text-align:center;text-shadow:0 4px 0 #000}#owTitle h1 span{display:block;color:#ffcf3f;font-size:.62em;margin-top:6px}
+#owTitle .col{display:flex;flex-direction:column;gap:10px;width:min(340px,calc(var(--vw)*90))}#owTitle .btn{width:100%;min-height:52px}
 #owTitle small{font:16px var(--vt);color:#c3b6d4;text-align:center}
-#owBars{position:fixed;inset:0;z-index:9;pointer-events:none;display:none}#owBars.on{display:block}#owBars:before,#owBars:after{content:'';position:fixed;left:0;right:0;height:11vh;background:#000}#owBars:before{top:0}#owBars:after{bottom:0}
-#owBoss{position:fixed;z-index:3;left:50%;transform:translateX(-50%);bottom:calc(max(10px,env(safe-area-inset-bottom)) + 230px);width:min(320px,80vw);display:none;text-align:center;font:9px var(--px);color:#ff4a5e}
+#owBars{position:fixed;inset:0;z-index:9;pointer-events:none;display:none}#owBars.on{display:block}#owBars:before,#owBars:after{content:'';position:fixed;left:0;right:0;height:calc(var(--vh)*11);background:#000}#owBars:before{top:0}#owBars:after{bottom:0}
+#owBoss{position:fixed;z-index:3;left:50%;transform:translateX(-50%);bottom:calc(max(10px,env(safe-area-inset-bottom)) + 230px);width:min(320px,calc(var(--vw)*80));display:none;text-align:center;font:9px var(--px);color:#ff4a5e}
 #owBoss div{height:12px;border:3px solid #000;background:#141019;margin-top:3px}#owBoss i{display:block;height:100%;background:#ff4a5e}
 #owRain{position:fixed;inset:0;z-index:1;pointer-events:none;background:rgba(40,50,70,0);transition:background 2s}
 #owFlash{position:fixed;inset:0;z-index:8;pointer-events:none;background:#fff;opacity:0;transition:opacity .15s}
@@ -1580,7 +1582,7 @@ function dynRes(){const nw=performance.now(),dt=(nw-DYN.t0)/1000;DYN.t0=nw;if(OW
 #owCred{position:fixed;inset:0;z-index:18;display:none;background:#000;overflow:hidden}#owCred.on{display:block}
 #owCred .roll{position:absolute;left:0;right:0;text-align:center;color:#f6f1ff;font:22px/1.5 var(--vt);padding:0 20px}
 #owCred h2{color:#ffcf3f;font:12px/2 var(--px);margin-top:28px}#owCred h1{color:#8ee05a;font:22px/1.4 var(--px)}
-#owPhone{position:fixed;z-index:15;right:max(10px,env(safe-area-inset-right));bottom:calc(max(10px,env(safe-area-inset-bottom)) + 8px);width:min(330px,92vw);height:min(560px,78dvh);display:none;flex-direction:column;background:#141019;border:6px solid #000;border-radius:26px;box-shadow:0 0 0 3px #3d3050,0 20px 40px rgba(0,0,0,.6);overflow:hidden}
+#owPhone{position:fixed;z-index:15;right:max(10px,env(safe-area-inset-right));bottom:calc(max(10px,env(safe-area-inset-bottom)) + 8px);width:min(330px,calc(var(--vw)*92));height:min(560px,calc(var(--vh)*78));display:none;flex-direction:column;background:#141019;border:6px solid #000;border-radius:26px;box-shadow:0 0 0 3px #3d3050,0 20px 40px rgba(0,0,0,.6);overflow:hidden}
 #owPhone.on{display:flex}#owPhone .ph{padding:10px 14px;background:#1f1829;display:flex;justify-content:space-between;align-items:center;font:9px var(--px);color:#ffcf3f}
 #owPhone .pb{flex:1;overflow:auto;padding:10px;touch-action:pan-y;user-select:text}#owPhone .apps{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 #owPhone .app{aspect-ratio:1;border:3px solid #000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font:8px var(--px);color:#fff;cursor:pointer}#owPhone .app span{font-size:26px}
@@ -2097,7 +2099,7 @@ function titleGo(nw){TITLE.on=false;$('owTitle').classList.remove('on');document
   scene.remove(P.g);P.g=hero();silhouette(P.g);if(P.car)leaveCar(true);owWorldSync();resume();hud();wpnUi();tutUi();camYaw=P.a||camYaw;
   if(nw)setTimeout(()=>misStart('m0'),400);else{toast('Welkom terug in Geel. Dag '+S.ow.day+'.');if(S.ow.ride&&S.ow.owned[S.ow.ride])setTimeout(()=>{if(!MS.id)callVehicle(S.ow.ride)},800)}save()}
 function helpBox(back){const el=$('owTitle').classList.contains('on')?null:1;const html=`<h2>HOE SPEEL JE?</h2><p><b>Lopen:</b> joystick links, of WASD/ZQSD. <b>Sprinten:</b> Shift of de sprintknop.</p><p><b>Actie (A):</b> praten, instappen, deuren, missies starten. Toets E of Enter.</p><p><b>Springen:</b> spatie, ✕/A of de groene springknop. <b>Schieten/slaan:</b> F. Zonder wapen sla je met je vuisten. <b>Wapen wisselen:</b> R.</p><p><b>Telefoon:</b> T of de 📱-knop: berichten, Geelgram, missies, voertuig oproepen, taxi. <b>Kaart:</b> M of tik op de minikaart. <b>Radio:</b> G in een auto. <b>Pauze:</b> Esc, P of ☰.</p><p><b>Controller (PS / Xbox):</b> linkerstick = lopen/sturen, rechterstick = camera. ✕/A = actie of springen, △/Y = in- en uitstappen, □/X of R2/RT = schieten, ○/B ingedrukt houden of L3 klikken = sprinten. In een voertuig: R2/RT gas, L2/LT rem, R1/RB of ○/B turbo, ✕/A ingedrukt houden = driften (spatie op het toetsenbord, DRIFT-knop op de gsm). Een lange drift (3 s of meer) geeft 1 respect. L1/LB = wapenwiel (pijltjes kiezen, loslaten of ✕/A = nemen; op toetsenbord Tab, op de gsm tik op je wapen). Pijltjes: ↑ telefoon, ← kaart, → radio, ↓ klok. Options/Menu = pauze, Share/View = kaart. In menu's en de telefoon: pijltjes kiezen, ✕/A bevestigen, ○/B terug.</p><p><b>Verhaal:</b> gele zuilen met een ster = hoofdmissie, groene met Z = zijmissie. Opslaan doe je in Frituur Moeke of via de telefoon. <b>Cheats:</b> in het pauzemenu.</p><p><b>Politie:</b> 1 ster = deal gezien; uit de cirkels blijven en 3 minuten wachten. Bij 2+ sterren zoekt de politie je: verdwijn uit het zicht, verander van kleren of ga binnen.</p><div class="col"><button class="btn" id="hbX">Terug</button></div>`;
-  if($('owTitle').classList.contains('on')){$('owTitle').innerHTML=`<div class="bx" style="background:#1f1829;border:4px solid #3d3050;padding:14px;max-height:84dvh;overflow:auto;width:min(520px,100%)">${html}</div><div></div>`;$('hbX').onclick=back}else{owBox(html);$('hbX').onclick=()=>{owBoxClose();back&&back()}}}
+  if($('owTitle').classList.contains('on')){$('owTitle').innerHTML=`<div class="bx" style="background:#1f1829;border:4px solid #3d3050;padding:14px;max-height:calc(var(--vh)*84);overflow:auto;width:min(520px,100%)">${html}</div><div></div>`;$('hbX').onclick=back}else{owBox(html);$('hbX').onclick=()=>{owBoxClose();back&&back()}}}
 function settingsBox(back){const inT=$('owTitle').classList.contains('on');const sel=(id,v,opts)=>`<select id="${id}">${opts.map(([k,n])=>`<option value="${k}" ${String(v)===String(k)?'selected':''}>${n}</option>`).join('')}</select>`;
   const html=`<h2>INSTELLINGEN</h2><p>Beeldkwaliteit ${sel('seQ',OWS.q,[['low','Laag (snel)'],['mid','Normaal'],['high','Hoog']])}</p><p>Stemmen ${sel('seV',OWS.vox,[[1,'Aan'],[0,'Uit']])}</p><p>Weer ${sel('seW',OWS.wx,[[1,'Wisselend'],[0,'Altijd droog']])}</p><p>Zichtafstand ${sel('seZ',OWS.vd,[[1,'Kort (snelst)'],[1.5,'Normaal'],[2,'Ver'],[2.6,'Heel ver (zware gsm nodig)']])}</p><p>Camera-gevoeligheid (controller) ${sel('seCS',OWS.csens,[[.5,'Heel traag'],[.75,'Traag'],[1,'Normaal'],[1.4,'Snel'],[2,'Heel snel']])}</p><p>Camera omkeren ${sel('seCI',OWS.cinv,[[0,'Nee'],[1,'Links-rechts'],[2,'Op-neer'],[3,'Beide']])}</p><p>Camera draait terug achter je ${sel('seCR',OWS.crec,[[1,'Na 1 seconde'],[2,'Na 2 seconden'],[4,'Na 4 seconden'],[0,'Nooit (te voet)']])}</p><p>Dagsnelheid ${sel('seD',OWS.spd,[[.5,'Traag (dag = 96 min)'],[1,'Normaal (dag = 48 min)'],[2,'Snel (dag = 24 min)']])}</p><p class="muted">Muziek en geluid regel je met de balk onderaan het scherm.</p><div class="col"><button class="btn" id="seOk">Klaar</button><button class="btn ghost red" id="seDel">Alle bewaarplekken wissen</button></div>`;
   if(inT){$('owTitle').innerHTML=`<div class="bx" style="background:#1f1829;border:4px solid #3d3050;padding:14px;width:min(460px,100%)">${html}</div><div></div>`}else owBox(html);
@@ -2114,13 +2116,13 @@ $('owMenuB').onclick=()=>pauseMenu();
 
 // ---------- titelkaart bij het begin van een missie
 function owTitleCard(t,sub,cb){let el=$('owTC');if(!el){el=document.createElement('div');el.id='owTC';el.style.cssText='position:fixed;inset:0;z-index:17;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;background:rgba(0,0,0,.55);transition:opacity .5s;text-align:center;padding:20px';document.body.appendChild(el)}
-  el.innerHTML=`<div style="font:10px var(--px);color:#ffcf3f;letter-spacing:2px">${esc(sub)}</div><div style="font:clamp(18px,6vw,30px)/1.3 var(--px);color:#fff;text-shadow:0 4px 0 #000;margin-top:10px">${esc(t)}</div>`;el.style.opacity=1;el.style.display='flex';FX.level();setTimeout(()=>{el.style.opacity=0;setTimeout(()=>{el.style.display='none';cb&&cb()},500)},1900)}
+  el.innerHTML=`<div style="font:10px var(--px);color:#ffcf3f;letter-spacing:2px">${esc(sub)}</div><div style="font:clamp(18px,calc(var(--vw)*6),30px)/1.3 var(--px);color:#fff;text-shadow:0 4px 0 #000;margin-top:10px">${esc(t)}</div>`;el.style.opacity=1;el.style.display='flex';FX.level();setTimeout(()=>{el.style.opacity=0;setTimeout(()=>{el.style.display='none';cb&&cb()},500)},1900)}
 
 // ---------- aftiteling (met bronnenlijst)
 const CREDITS=[['h1','BLOK DEALER GO'],['h1','DE ZILVEREN KLOK'],['p','Een verhaal uit Geel'],['h2','SPEL, VERHAAL EN CODE'],['p','Gemaakt met Claude Code (Anthropic) in opdracht van de speler-regisseur'],['h2','PERSONAGES'],['p','Robke Vervloet · Moeke Vervloet · Tante Rita · Bilal en Ilyas · Karim van Al Medina'],['p','Hoofdinspecteur Hilde Claes · Agent Dirk Boeckx · Meester Lode · Seppe · Jolien'],['p','Victor Mertens en Kempenrijk Vastgoed'],['p','Alle personages, bedrijven en merken zijn verzonnen. Gelijkenissen met echte personen zijn toevallig.'],
   ['h2','KAART'],['p','Straten en gebouwen van Geel: © OpenStreetMap-bijdragers (ODbL)'],['h2','MUZIEK'],['p','Kevin MacLeod (incompetech.com), CC BY 4.0'],['p','Overige muziek: zie README.md, bronnenlijst'],['h2','GELUID'],['p','Geluidseffecten en spanningsmuziek: live opgewekt in de browser (WebAudio)'],['p','Stemmen: spraak van je eigen toestel'],['h2','TECHNIEK'],['p','three.js (MIT-licentie)'],['p','Lettertypes: Press Start 2P, VT323, Bungee, Rubik (SIL Open Font License)'],['h2','MET DANK AAN'],['p','Iedereen in Geel die al eeuwen goed zorgt voor wie anders is.'],['p','En aan jou, om te spelen.'],['h1','EINDE']];
 function credits(ending,cb){const el=$('owCred'),r=$('owCredR');pause();el.classList.add('on');const top=ending?`<h1>${esc(ending)}</h1><p>&nbsp;</p>`:'';r.innerHTML=top+CREDITS.map(([t,x])=>`<${t}>${esc(x)}</${t}>`).join('')+'<p style="margin-top:40px;color:#c3b6d4">(tik om over te slaan)</p>';
-  let y=innerHeight,stop=false;const step=()=>{if(stop)return;y-=1.1;r.style.top=y+'px';if(y<-r.offsetHeight)return fin();requestAnimationFrame(step)};const fin=()=>{if(stop)return;stop=true;el.classList.remove('on');el.onclick=null;resume();cb&&cb()};el.onclick=fin;requestAnimationFrame(step)}
+  let y=LH(),stop=false;const step=()=>{if(stop)return;y-=1.1;r.style.top=y+'px';if(y<-r.offsetHeight)return fin();requestAnimationFrame(step)};const fin=()=>{if(stop)return;stop=true;el.classList.remove('on');el.onclick=null;resume();cb&&cb()};el.onclick=fin;requestAnimationFrame(step)}
 
 // ---------- minigames
 function gameBox(html){$('owGame').classList.add('on');$('owGameC').innerHTML=html;return $('owGameC')}
@@ -2886,7 +2888,7 @@ function bassApp(b,back){BM.app=1;$('owPhT').textContent='BASSMENT';if(!BM.list.
 $('owRadio').addEventListener('click',()=>{BM.hold=false});
 {const b=$('owRadio');if(b)b.textContent='📻 BASSMENT'}
 // ---------- nieuwe versie online? Dan één keer vanzelf herladen (gsm's houden oude bestanden lang bij)
-const OWVER='54a51c7756';
+const OWVER='c94eb20290';
 function owVerCheck(){fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=v.trim();if(!v||v===OWVER||OWVER.length!==10)return;const k='owReload'+v;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1);
   if(typeof S!=='undefined'&&ready&&!MS.id&&!WANT.on)try{save()}catch(e){}location.reload()}).catch(()=>{})}
 owVerCheck();addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(TITLE.on||busy))owVerCheck()});
@@ -2946,7 +2948,7 @@ function skTick(dt){if(!SK.mesh)skInit();const c=P.car,d=SK.dm;
   for(let i=0;i<50;i++){const p=SK.sm[i];p.t+=dt;const k=p.t/1.1;if(k>=1){d.scale.set(0,0,0)}else{p.x+=p.vx*dt;p.z+=p.vz*dt;p.y+=dt*.9;const s=.6+k*2.2;d.scale.set(s*(1-k*.6),s*(1-k*.6),s*(1-k*.6))}d.position.set(p.x,p.y,p.z);d.rotation.set(0,0,0);d.updateMatrix();SK.smoke.setMatrixAt(i,d.matrix)}
   SK.smoke.instanceMatrix.needsUpdate=true;
   // camera: iets wijder bij snelheid en mini-turbo
-  const base=innerWidth<innerHeight?64:50,want=base+(c?Math.min(8,Math.abs(c.speed)*.25)+(c.boost>0?6:0):0);if(Math.abs(cam.fov-want)>.05){cam.fov+=(want-cam.fov)*Math.min(1,dt*3);cam.updateProjectionMatrix()}}
+  const base=LW()<LH()?64:50,want=base+(c?Math.min(8,Math.abs(c.speed)*.25)+(c.boost>0?6:0):0);if(Math.abs(cam.fov-want)>.05){cam.fov+=(want-cam.fov)*Math.min(1,dt*3);cam.updateProjectionMatrix()}}
 
 requestAnimationFrame(tick);
 }
