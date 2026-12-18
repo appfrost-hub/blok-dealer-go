@@ -378,8 +378,8 @@ function chColors(geo,src,col){const sl=src.attributes._slot,dc=src.attributes.c
   geo.setAttribute('color',new THREE.BufferAttribute(a,3,true))}
 function chMake(g,name,col){const s=THREE.SkeletonUtils.clone(CHR.tpl[name]);let sk=null,bones={};s.traverse(o=>{if(o.isSkinnedMesh)sk=o;if(o.isBone)bones[o.name]=o});
   const src=sk.geometry,geo=new THREE.BufferGeometry();geo.setIndex(src.index);for(const k in src.attributes)if(k!=='color')geo.setAttribute(k,src.attributes[k]);
-  geo.boundingSphere=src.boundingSphere||(src.computeBoundingSphere(),src.boundingSphere);geo.boundingBox=src.boundingBox;
-  chColors(geo,src,col);sk.geometry=geo;sk.material=CHR.mat;sk.frustumCulled=false;g.add(s);
+  if(!src.boundingSphere)src.computeBoundingSphere();geo.boundingSphere=src.boundingSphere.clone();geo.boundingSphere.radius*=1.5;geo.boundingBox=src.boundingBox;
+  chColors(geo,src,col);sk.geometry=geo;sk.material=CHR.mat;sk.castShadow=true;sk.userData._sh=1;g.add(s);
   const mx=new THREE.AnimationMixer(s),acts={};for(const c of CHR.clips)acts[c.name]=mx.clipAction(c);
   const u=g.userData;Object.assign(u,{mx,acts,cur:null,bones,sk,col:{...col},model:name,lL:new THREE.Object3D(),lR:new THREE.Object3D(),aL:new THREE.Object3D(),aR:new THREE.Object3D(),body:s,
     recolor(k,v){u.col[k]=v;chColors(sk.geometry,src,u.col)}});
@@ -1477,6 +1477,7 @@ function cutMat(m){m.onBeforeCompile=sh=>{sh.uniforms.uP=CUT.uP;sh.uniforms.uC=C
 var BLOB=null;
 function blobTick(){if(!BLOB){const t=canvasTex(64,64,c=>{const g=c.createRadialGradient(32,32,2,32,32,31);g.addColorStop(0,'rgba(0,0,0,.55)');g.addColorStop(.6,'rgba(0,0,0,.3)');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(0,0,64,64)});
   BLOB=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false}),260);BLOB.renderOrder=0;BLOB.frustumCulled=false;scene.add(BLOB)}
+  BLOB.visible=!SHAD;if(SHAD)return;
   let n=0;const m=_m4,q=_q,v=_v,sc=_sc;const put=(x,z,a,w,l)=>{if(n>=260||Math.abs(x-P.x)>70||Math.abs(z-P.z)>70)return;q.setFromAxisAngle(_up,Math.PI/2-a);m.compose(v.set(x,gy(x,z)+.035,z),q,sc.set(w,1,l));BLOB.setMatrixAt(n++,m)};
   if(!P.car)put(P.x,P.z,P.a,1.3,1.3);
   for(const e of civs)put(e.x+(e.ox||0),e.z+(e.oz||0),e.a||0,1.2,1.2);

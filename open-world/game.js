@@ -378,8 +378,8 @@ function chColors(geo,src,col){const sl=src.attributes._slot,dc=src.attributes.c
   geo.setAttribute('color',new THREE.BufferAttribute(a,3,true))}
 function chMake(g,name,col){const s=THREE.SkeletonUtils.clone(CHR.tpl[name]);let sk=null,bones={};s.traverse(o=>{if(o.isSkinnedMesh)sk=o;if(o.isBone)bones[o.name]=o});
   const src=sk.geometry,geo=new THREE.BufferGeometry();geo.setIndex(src.index);for(const k in src.attributes)if(k!=='color')geo.setAttribute(k,src.attributes[k]);
-  geo.boundingSphere=src.boundingSphere||(src.computeBoundingSphere(),src.boundingSphere);geo.boundingBox=src.boundingBox;
-  chColors(geo,src,col);sk.geometry=geo;sk.material=CHR.mat;sk.frustumCulled=false;g.add(s);
+  if(!src.boundingSphere)src.computeBoundingSphere();geo.boundingSphere=src.boundingSphere.clone();geo.boundingSphere.radius*=1.5;geo.boundingBox=src.boundingBox;
+  chColors(geo,src,col);sk.geometry=geo;sk.material=CHR.mat;sk.castShadow=true;sk.userData._sh=1;g.add(s);
   const mx=new THREE.AnimationMixer(s),acts={};for(const c of CHR.clips)acts[c.name]=mx.clipAction(c);
   const u=g.userData;Object.assign(u,{mx,acts,cur:null,bones,sk,col:{...col},model:name,lL:new THREE.Object3D(),lR:new THREE.Object3D(),aL:new THREE.Object3D(),aR:new THREE.Object3D(),body:s,
     recolor(k,v){u.col[k]=v;chColors(sk.geometry,src,u.col)}});
@@ -1477,6 +1477,7 @@ function cutMat(m){m.onBeforeCompile=sh=>{sh.uniforms.uP=CUT.uP;sh.uniforms.uC=C
 var BLOB=null;
 function blobTick(){if(!BLOB){const t=canvasTex(64,64,c=>{const g=c.createRadialGradient(32,32,2,32,32,31);g.addColorStop(0,'rgba(0,0,0,.55)');g.addColorStop(.6,'rgba(0,0,0,.3)');g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(0,0,64,64)});
   BLOB=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false}),260);BLOB.renderOrder=0;BLOB.frustumCulled=false;scene.add(BLOB)}
+  BLOB.visible=!SHAD;if(SHAD)return;
   let n=0;const m=_m4,q=_q,v=_v,sc=_sc;const put=(x,z,a,w,l)=>{if(n>=260||Math.abs(x-P.x)>70||Math.abs(z-P.z)>70)return;q.setFromAxisAngle(_up,Math.PI/2-a);m.compose(v.set(x,gy(x,z)+.035,z),q,sc.set(w,1,l));BLOB.setMatrixAt(n++,m)};
   if(!P.car)put(P.x,P.z,P.a,1.3,1.3);
   for(const e of civs)put(e.x+(e.ox||0),e.z+(e.oz||0),e.a||0,1.2,1.2);
@@ -1612,7 +1613,16 @@ const MOB=(matchMedia&&matchMedia('(pointer:coarse)').matches)||/Android|iPhone|
 const DYN={pr:1,max:1,min:.55,acc:0,n:0,fast:0,t0:performance.now()};
 // beeldkwaliteit: 'auto' past de resolutie vanzelf aan zodat het spel vlot blijft (vooral op gsm)
 function owQuality(){const q=OWS.q,dpr=devicePixelRatio||1;DYN.max=q==='low'?Math.min(dpr,.75):q==='high'?Math.min(dpr,2):q==='mid'?Math.min(dpr,1.25):Math.min(dpr,MOB?1.1:1.5);DYN.min=q==='high'?DYN.max:Math.min(DYN.max,MOB?.5:.65);DYN.pr=DYN.max;R.setPixelRatio(DYN.pr);size();
-  OWT.fogFar=((q==='low'||(q==='auto'&&MOB))?150:q==='high'?240:195)*(OWS.vd||1.5);if(RAIN){scene.remove(RAIN);RAIN=null}}
+  OWT.fogFar=((q==='low'||(q==='auto'&&MOB))?150:q==='high'?240:195)*(OWS.vd||1.5);if(RAIN){scene.remove(RAIN);RAIN=null}owShadows()}
+// echte schaduwen: op pc standaard, op gsm alleen bij 'Hoog'
+let SHAD=null;
+function owShadows(){const q=OWS.q,on=q==='high'||(!MOB&&q!=='low');if(SHAD===on)return;SHAD=on;
+  R.shadowMap.enabled=on;R.shadowMap.type=THREE.PCFSoftShadowMap;moon.castShadow=on;
+  if(on){const sz=MOB?1024:2048,c=moon.shadow.camera;moon.shadow.mapSize.set(sz,sz);c.left=c.bottom=-48;c.right=c.top=48;c.near=1;c.far=260;c.updateProjectionMatrix();moon.shadow.bias=-.0006;moon.shadow.normalBias=.06;if(moon.shadow.map){moon.shadow.map.dispose();moon.shadow.map=null}}
+  scene.traverse(o=>{if(o.material){const m=Array.isArray(o.material)?o.material:[o.material];m.forEach(x=>x.needsUpdate=true)}});shadTag()}
+function shadTag(){if(!SHAD)return;scene.traverse(o=>{if(!o.isMesh||o.userData._sh)return;o.userData._sh=1;const m=o.material;if(!m||m.isMeshBasicMaterial||m.transparent||m.fog===false||o.isSprite)return;
+  const g=o.geometry;if(g&&!g.boundingSphere)g.computeBoundingSphere();const big=g&&g.boundingSphere&&g.boundingSphere.radius*Math.max(o.scale.x,o.scale.z)>120;o.receiveShadow=true;o.castShadow=!big})}
+setInterval(shadTag,2500);
 function dynRes(){const nw=performance.now(),dt=(nw-DYN.t0)/1000;DYN.t0=nw;if(OWS.q==='high'||document.hidden||dt>.5)return;DYN.acc+=dt;DYN.n++;if(DYN.acc<2)return;const fps=DYN.n/DYN.acc;DYN.acc=0;DYN.n=0;DYN.fps=fps;
   if(fps<45&&DYN.pr>DYN.min){DYN.pr=Math.max(DYN.min,DYN.pr-(fps<30?.2:.1));R.setPixelRatio(DYN.pr);size();DYN.fast=0}else if(fps>57&&DYN.pr<DYN.max){if(++DYN.fast>=3){DYN.fast=0;DYN.pr=Math.min(DYN.max,DYN.pr+.05);R.setPixelRatio(DYN.pr);size()}}else DYN.fast=0}
 
@@ -1698,7 +1708,7 @@ function owSky(dt){
   const far=OWT.fogFar*(1-OWT.fog*.72)*(1-OWT.rain*.25);scene.fog.far=far;scene.fog.near=Math.min(far*.35,90*(1-OWT.fog*.6));
   const cf=ins?400:Math.max(110,far+25);if(Math.abs(cam.far-cf)>6){cam.far=cf;cam.updateProjectionMatrix();if(sky)sky.scale.setScalar(Math.min(1,cf*.92/320))}
   HEMI.intensity=1.0+day*.55-OWT.cloud*.2*day;HEMI.color.setHex(0xa89ad0).lerp(_cw,day);HEMI.groundColor.setHex(0x3a2d46).lerp(_cg,day);
-  moon.intensity=.55+day*(.75-OWT.cloud*.5);moon.color.setHex(0xbcc6ff).lerp(dusk>.3?_cm:_cn,day);
+  moon.intensity=.55+day*(.75-OWT.cloud*.5);moon.color.setHex(0xbcc6ff).lerp(dusk>.3?_cm:_cn,day);if(SHAD){HEMI.intensity*=.8;moon.intensity*=1.35}
   const sa=(h-6)/12*Math.PI;moon.position.set(Math.cos(sa)*-80+P.x,Math.max(25,Math.sin(Math.abs(sa))*90),30+P.z);moon.target.position.set(P.x,0,P.z);moon.target.updateMatrixWorld();
   R.toneMappingExposure=1.05+day*.08;
   const night=1-day;for(const m of WINMATS)m.emissiveIntensity=.15+.8*night;
@@ -2172,7 +2182,7 @@ function titleGo(nw){TITLE.on=false;$('owTitle').classList.remove('on');document
 function helpBox(back){const el=$('owTitle').classList.contains('on')?null:1;const html=`<h2>HOE SPEEL JE?</h2><p><b>Lopen:</b> joystick links, of WASD/ZQSD. <b>Sprinten:</b> Shift of de sprintknop.</p><p><b>Actie (A):</b> praten, instappen, deuren, missies starten. Toets E of Enter.</p><p><b>Springen:</b> spatie, ✕/A of de groene springknop. <b>Schieten/slaan:</b> F. Zonder wapen sla je met je vuisten. <b>Wapen wisselen:</b> R.</p><p><b>Telefoon:</b> T of de 📱-knop: berichten, Geelgram, missies, voertuig oproepen, taxi. <b>Kaart:</b> M of tik op de minikaart. <b>Radio:</b> G in een auto. <b>Pauze:</b> Esc, P of ☰.</p><p><b>Controller (PS / Xbox):</b> linkerstick = lopen/sturen, rechterstick = camera. ✕/A = actie of springen, △/Y = in- en uitstappen, □/X of R2/RT = schieten, ○/B ingedrukt houden of L3 klikken = sprinten. In een voertuig: R2/RT gas, L2/LT rem, R1/RB of ○/B turbo, ✕/A ingedrukt houden = driften (spatie op het toetsenbord, DRIFT-knop op de gsm). Een lange drift (3 s of meer) geeft 1 respect. L1/LB = wapenwiel (pijltjes kiezen, loslaten of ✕/A = nemen; op toetsenbord Tab, op de gsm tik op je wapen). Pijltjes: ↑ telefoon, ← kaart, → radio, ↓ klok. Options/Menu = pauze, Share/View = kaart. In menu's en de telefoon: pijltjes kiezen, ✕/A bevestigen, ○/B terug.</p><p><b>Verhaal:</b> gele zuilen met een ster = hoofdmissie, groene met Z = zijmissie. Opslaan doe je in Frituur Moeke of via de telefoon. <b>Cheats:</b> in het pauzemenu.</p><p><b>Politie:</b> 1 ster = deal gezien; uit de cirkels blijven en 3 minuten wachten. Bij 2+ sterren zoekt de politie je: verdwijn uit het zicht, verander van kleren of ga binnen.</p><div class="col"><button class="btn" id="hbX">Terug</button></div>`;
   if($('owTitle').classList.contains('on')){$('owTitle').innerHTML=`<div class="bx" style="background:#1f1829;border:4px solid #3d3050;padding:14px;max-height:calc(var(--vh)*84);overflow:auto;width:min(520px,100%)">${html}</div><div></div>`;$('hbX').onclick=back}else{owBox(html);$('hbX').onclick=()=>{owBoxClose();back&&back()}}}
 function settingsBox(back){const inT=$('owTitle').classList.contains('on');const sel=(id,v,opts)=>`<select id="${id}">${opts.map(([k,n])=>`<option value="${k}" ${String(v)===String(k)?'selected':''}>${n}</option>`).join('')}</select>`;
-  const html=`<h2>INSTELLINGEN</h2><p>Beeldkwaliteit ${sel('seQ',OWS.q,[['low','Laag (snel)'],['mid','Normaal'],['high','Hoog']])}</p><p>Stemmen ${sel('seV',OWS.vox,[[1,'Aan'],[0,'Uit']])}</p><p>Weer ${sel('seW',OWS.wx,[[1,'Wisselend'],[0,'Altijd droog']])}</p><p>Zichtafstand ${sel('seZ',OWS.vd,[[1,'Kort (snelst)'],[1.5,'Normaal'],[2,'Ver'],[2.6,'Heel ver (zware gsm nodig)']])}</p><p>Camera-gevoeligheid (controller) ${sel('seCS',OWS.csens,[[.5,'Heel traag'],[.75,'Traag'],[1,'Normaal'],[1.4,'Snel'],[2,'Heel snel']])}</p><p>Camera omkeren ${sel('seCI',OWS.cinv,[[0,'Nee'],[1,'Links-rechts'],[2,'Op-neer'],[3,'Beide']])}</p><p>Camera draait terug achter je ${sel('seCR',OWS.crec,[[1,'Na 1 seconde'],[2,'Na 2 seconden'],[4,'Na 4 seconden'],[0,'Nooit (te voet)']])}</p><p>Dagsnelheid ${sel('seD',OWS.spd,[[.5,'Traag (dag = 96 min)'],[1,'Normaal (dag = 48 min)'],[2,'Snel (dag = 24 min)']])}</p><p class="muted">Muziek en geluid regel je met de balk onderaan het scherm.</p><div class="col"><button class="btn" id="seOk">Klaar</button><button class="btn ghost red" id="seDel">Alle bewaarplekken wissen</button></div>`;
+  const html=`<h2>INSTELLINGEN</h2><p>Beeldkwaliteit ${sel('seQ',OWS.q,[['low','Laag (snel)'],['mid','Normaal'],['high','Hoog (met schaduwen)']])}</p><p>Stemmen ${sel('seV',OWS.vox,[[1,'Aan'],[0,'Uit']])}</p><p>Weer ${sel('seW',OWS.wx,[[1,'Wisselend'],[0,'Altijd droog']])}</p><p>Zichtafstand ${sel('seZ',OWS.vd,[[1,'Kort (snelst)'],[1.5,'Normaal'],[2,'Ver'],[2.6,'Heel ver (zware gsm nodig)']])}</p><p>Camera-gevoeligheid (controller) ${sel('seCS',OWS.csens,[[.5,'Heel traag'],[.75,'Traag'],[1,'Normaal'],[1.4,'Snel'],[2,'Heel snel']])}</p><p>Camera omkeren ${sel('seCI',OWS.cinv,[[0,'Nee'],[1,'Links-rechts'],[2,'Op-neer'],[3,'Beide']])}</p><p>Camera draait terug achter je ${sel('seCR',OWS.crec,[[1,'Na 1 seconde'],[2,'Na 2 seconden'],[4,'Na 4 seconden'],[0,'Nooit (te voet)']])}</p><p>Dagsnelheid ${sel('seD',OWS.spd,[[.5,'Traag (dag = 96 min)'],[1,'Normaal (dag = 48 min)'],[2,'Snel (dag = 24 min)']])}</p><p class="muted">Muziek en geluid regel je met de balk onderaan het scherm.</p><div class="col"><button class="btn" id="seOk">Klaar</button><button class="btn ghost red" id="seDel">Alle bewaarplekken wissen</button></div>`;
   if(inT){$('owTitle').innerHTML=`<div class="bx" style="background:#1f1829;border:4px solid #3d3050;padding:14px;width:min(460px,100%)">${html}</div><div></div>`}else owBox(html);
   const done=()=>{OWS.q=$('seQ').value;OWS.vox=+$('seV').value;OWS.wx=+$('seW').value;OWS.spd=+$('seD').value;OWS.vd=+$('seZ').value;OWS.csens=+$('seCS').value;OWS.cinv=+$('seCI').value;OWS.crec=+$('seCR').value;owSetSave();if(!inT)owBoxClose();back&&back()};$('seOk').onclick=done;
   $('seDel').onclick=()=>{if(!confirm('Echt alle drie de bewaarplekken wissen?'))return;for(const n of [1,2,3])try{localStorage.removeItem('geelow_s'+n)}catch(e){}toast('Gewist.');location.reload()}}
@@ -2959,7 +2969,7 @@ function bassApp(b,back){BM.app=1;$('owPhT').textContent='BASSMENT';if(!BM.list.
 $('owRadio').addEventListener('click',()=>{BM.hold=false});
 {const b=$('owRadio');if(b)b.textContent='📻 BASSMENT'}
 // ---------- nieuwe versie online? Dan één keer vanzelf herladen (gsm's houden oude bestanden lang bij)
-const OWVER='5f8c8f95ab';
+const OWVER='6e38f2391e';
 function owVerCheck(){fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=v.trim();if(!v||v===OWVER||OWVER.length!==10)return;const k='owReload'+v;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1);
   if(typeof S!=='undefined'&&ready&&!MS.id&&!WANT.on)try{save()}catch(e){}location.reload()}).catch(()=>{})}
 owVerCheck();addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(TITLE.on||busy))owVerCheck()});

@@ -11,7 +11,16 @@ const MOB=(matchMedia&&matchMedia('(pointer:coarse)').matches)||/Android|iPhone|
 const DYN={pr:1,max:1,min:.55,acc:0,n:0,fast:0,t0:performance.now()};
 // beeldkwaliteit: 'auto' past de resolutie vanzelf aan zodat het spel vlot blijft (vooral op gsm)
 function owQuality(){const q=OWS.q,dpr=devicePixelRatio||1;DYN.max=q==='low'?Math.min(dpr,.75):q==='high'?Math.min(dpr,2):q==='mid'?Math.min(dpr,1.25):Math.min(dpr,MOB?1.1:1.5);DYN.min=q==='high'?DYN.max:Math.min(DYN.max,MOB?.5:.65);DYN.pr=DYN.max;R.setPixelRatio(DYN.pr);size();
-  OWT.fogFar=((q==='low'||(q==='auto'&&MOB))?150:q==='high'?240:195)*(OWS.vd||1.5);if(RAIN){scene.remove(RAIN);RAIN=null}}
+  OWT.fogFar=((q==='low'||(q==='auto'&&MOB))?150:q==='high'?240:195)*(OWS.vd||1.5);if(RAIN){scene.remove(RAIN);RAIN=null}owShadows()}
+// echte schaduwen: op pc standaard, op gsm alleen bij 'Hoog'
+let SHAD=null;
+function owShadows(){const q=OWS.q,on=q==='high'||(!MOB&&q!=='low');if(SHAD===on)return;SHAD=on;
+  R.shadowMap.enabled=on;R.shadowMap.type=THREE.PCFSoftShadowMap;moon.castShadow=on;
+  if(on){const sz=MOB?1024:2048,c=moon.shadow.camera;moon.shadow.mapSize.set(sz,sz);c.left=c.bottom=-48;c.right=c.top=48;c.near=1;c.far=260;c.updateProjectionMatrix();moon.shadow.bias=-.0006;moon.shadow.normalBias=.06;if(moon.shadow.map){moon.shadow.map.dispose();moon.shadow.map=null}}
+  scene.traverse(o=>{if(o.material){const m=Array.isArray(o.material)?o.material:[o.material];m.forEach(x=>x.needsUpdate=true)}});shadTag()}
+function shadTag(){if(!SHAD)return;scene.traverse(o=>{if(!o.isMesh||o.userData._sh)return;o.userData._sh=1;const m=o.material;if(!m||m.isMeshBasicMaterial||m.transparent||m.fog===false||o.isSprite)return;
+  const g=o.geometry;if(g&&!g.boundingSphere)g.computeBoundingSphere();const big=g&&g.boundingSphere&&g.boundingSphere.radius*Math.max(o.scale.x,o.scale.z)>120;o.receiveShadow=true;o.castShadow=!big})}
+setInterval(shadTag,2500);
 function dynRes(){const nw=performance.now(),dt=(nw-DYN.t0)/1000;DYN.t0=nw;if(OWS.q==='high'||document.hidden||dt>.5)return;DYN.acc+=dt;DYN.n++;if(DYN.acc<2)return;const fps=DYN.n/DYN.acc;DYN.acc=0;DYN.n=0;DYN.fps=fps;
   if(fps<45&&DYN.pr>DYN.min){DYN.pr=Math.max(DYN.min,DYN.pr-(fps<30?.2:.1));R.setPixelRatio(DYN.pr);size();DYN.fast=0}else if(fps>57&&DYN.pr<DYN.max){if(++DYN.fast>=3){DYN.fast=0;DYN.pr=Math.min(DYN.max,DYN.pr+.05);R.setPixelRatio(DYN.pr);size()}}else DYN.fast=0}
 
@@ -97,7 +106,7 @@ function owSky(dt){
   const far=OWT.fogFar*(1-OWT.fog*.72)*(1-OWT.rain*.25);scene.fog.far=far;scene.fog.near=Math.min(far*.35,90*(1-OWT.fog*.6));
   const cf=ins?400:Math.max(110,far+25);if(Math.abs(cam.far-cf)>6){cam.far=cf;cam.updateProjectionMatrix();if(sky)sky.scale.setScalar(Math.min(1,cf*.92/320))}
   HEMI.intensity=1.0+day*.55-OWT.cloud*.2*day;HEMI.color.setHex(0xa89ad0).lerp(_cw,day);HEMI.groundColor.setHex(0x3a2d46).lerp(_cg,day);
-  moon.intensity=.55+day*(.75-OWT.cloud*.5);moon.color.setHex(0xbcc6ff).lerp(dusk>.3?_cm:_cn,day);
+  moon.intensity=.55+day*(.75-OWT.cloud*.5);moon.color.setHex(0xbcc6ff).lerp(dusk>.3?_cm:_cn,day);if(SHAD){HEMI.intensity*=.8;moon.intensity*=1.35}
   const sa=(h-6)/12*Math.PI;moon.position.set(Math.cos(sa)*-80+P.x,Math.max(25,Math.sin(Math.abs(sa))*90),30+P.z);moon.target.position.set(P.x,0,P.z);moon.target.updateMatrixWorld();
   R.toneMappingExposure=1.05+day*.08;
   const night=1-day;for(const m of WINMATS)m.emissiveIntensity=.15+.8*night;
