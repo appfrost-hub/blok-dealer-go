@@ -174,13 +174,13 @@ button.pill{background:#3d3050;color:#ffcf3f;pointer-events:auto}
 /* ===== liggend spelen op gsm ===== */
 #load .sub{color:#ffcf3f;font:9px/1.6 var(--px);margin-top:-8px}
 .xClose{display:none;position:fixed;z-index:7;top:12px;right:max(12px,calc(50% - 372px));width:48px;height:48px;place-items:center;border:3px solid #000;background:#ff4a5e;color:#fff;font:900 26px/1 Arial,sans-serif;cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,.5)}
-html.land .top{align-items:flex-start;padding-left:max(10px,env(safe-area-inset-left));padding-right:110px;gap:4px}
+html.land .top{align-items:center;padding-left:104px;padding-right:104px;gap:4px}
 html.land .top>.row:first-child{width:auto;max-width:min(560px,calc(var(--vw)*70));padding:3px 4px}
 html.land .bars{width:min(300px,calc(var(--vw)*45));gap:6px}
 html.land .bar{height:10px}
 html.land #near{font-size:18px;padding:2px 8px;max-width:calc(var(--vw)*60)}
 html.land #tut{max-width:calc(var(--vw)*60);font-size:16px}
-html.land .top .row{justify-content:flex-start}
+html.land .top .row{justify-content:center}
 html.land #mini{top:max(8px,env(safe-area-inset-top));width:84px;height:84px}
 html.land #prompt{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 66px)}
 html.land .pad{transform:scale(.9);transform-origin:right bottom;right:max(26px,env(safe-area-inset-right));bottom:max(24px,env(safe-area-inset-bottom))}
@@ -252,6 +252,24 @@ html.rot .card{touch-action:pan-x pan-y}
 #bigmap .bmside .btn.red{min-height:44px;margin-top:auto}
 #bigmap .bmt{margin:0;font:16px/1.1 var(--vt);color:#c3b6d4}
 #bigmap .bml{display:grid!important;grid-template-columns:1fr 1fr;gap:2px 6px!important;margin:0!important;font:15px var(--vt)!important}
+
+/* ===== menu en gsm linksboven ===== */
+.tlb{position:fixed;z-index:3;left:max(10px,env(safe-area-inset-left));top:max(8px,env(safe-area-inset-top));width:46px;height:46px;border:3px solid #000;background:#3d3050;color:#ffcf3f;font:18px var(--px);box-shadow:0 4px 0 #000;cursor:pointer;display:grid;place-items:center;padding:0}
+.tlb svg{width:24px;height:24px}
+#gsmB{top:calc(max(8px,env(safe-area-inset-top)) + 56px)}
+.tlb:active{transform:translateY(3px);box-shadow:0 1px 0 #000}
+@media (max-width:620px){.tlb{top:calc(max(8px,env(safe-area-inset-top)) + 190px)}#gsmB{top:calc(max(8px,env(safe-area-inset-top)) + 246px)}}
+html.land .tlb{top:max(8px,env(safe-area-inset-top))}html.land #gsmB{top:calc(max(8px,env(safe-area-inset-top)) + 56px)}
+#menuCard .mlist{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+#menuCard .mlist .btn{width:100%;margin:0;min-height:48px}
+#menuCard .keys{font:17px/1.2 var(--vt);color:#c3b6d4;margin:0}
+#gsm .card{width:min(440px,100%);background:#0e0b13;border:6px solid #2b2236;border-bottom:0;box-shadow:0 0 0 3px #000}
+#gsmCard .phd{display:flex;justify-content:space-between;align-items:center;font:9px var(--px);color:#ffcf3f;margin-bottom:10px}
+#gsmCard .apps{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+#gsmCard .app{border:0;cursor:pointer;aspect-ratio:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:#fff;font:16px var(--vt);box-shadow:0 3px 0 #000}
+#gsmCard .app span{font-size:24px;line-height:1}
+#gsmCard .wl{display:flex;flex-direction:column;gap:6px;margin:8px 0}
+#gsmCard .wl .btn{width:100%;margin:0;text-align:left;padding:0 12px}
 </style>
 <script>
 // Altijd liggend spelen op gsm/tablet, zonder te moeten draaien.
@@ -291,6 +309,7 @@ html.rot .card{touch-action:pan-x pan-y}
   <div class="row"><div class="pill" id="wantP">GEZOCHT</div><div class="pill" id="highP"></div></div>
 </div>
 
+<button class="tlb" id="menuB" aria-label="Menu">☰</button><button class="tlb" id="gsmB" aria-label="Gsm"><svg viewBox="0 0 24 24" fill="none" stroke="#ffcf3f" stroke-width="2"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 18.5h4"/></svg></button>
 <canvas id="mini" width="64" height="64" aria-label="Minikaart"></canvas>
 <div id="prompt"></div>
 <div id="joyB"><div id="joyK"></div></div>
@@ -320,14 +339,16 @@ html.rot .card{touch-action:pan-x pan-y}
 <div class="sheet" id="gar"><div class="card" id="garCard"></div></div>
 <div class="sheet" id="stash"><div class="card" id="stashCard"></div></div>
 <div class="sheet" id="keb"><div class="card" id="kebCard"></div></div>
+<div class="sheet" id="menu"><div class="card" id="menuCard"></div></div>
+<div class="sheet" id="gsm"><div class="card" id="gsmCard"></div></div>
 <div class="sheet" id="dead"><div class="card" id="deadCard"></div></div>
 
 <script>
 // Liggend: vaste sluitknop op elk venster (de eigen terug-knop staat vaak ver onderaan).
-['deal','shop','gar','stash','keb'].forEach(function(id){
+['deal','shop','gar','stash','keb','menu','gsm'].forEach(function(id){
   var sh=document.getElementById(id),x=document.createElement('button');
   x.className='xClose';x.type='button';x.setAttribute('aria-label','Sluiten');x.textContent='X';
-  x.addEventListener('click',function(e){e.stopPropagation();var b=sh.querySelector('#leave,#leaveShop,#leaveGar,#closeStash,#leaveKeb');if(b)b.click()});
+  x.addEventListener('click',function(e){e.stopPropagation();var b=sh.querySelector('#leave,#leaveShop,#leaveGar,#closeStash,#leaveKeb,#leaveMenu,#leaveGsm');if(b)b.click()});
   sh.appendChild(x);
 });
 </script>

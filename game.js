@@ -1173,6 +1173,40 @@ function openStash(){if(busy)return;pause();
   <button class="btn ghost" id="closeStash">Terug naar de straat</button><button class="btn ghost" id="reset">Opnieuw beginnen</button>`;
   $('stash').classList.add('on')}
 $('stashBtn').addEventListener('click',()=>{audio();openStash()});
+// ================= menu (☰) en gsm linksboven
+function menuOpen(){if(busy)return;pause();const n=Object.keys(S.weapons).length,fs=!!(document.fullscreenElement||document.webkitFullscreenElement);
+  $('menuCard').innerHTML=`<h2>Pauze</h2><div class="mlist">
+  <button class="btn" data-m="go">▶ Verder</button><button class="btn" data-m="map">Kaart</button>
+  <button class="btn" data-m="stash">Stash</button><button class="btn" data-m="snd">Geluid</button>
+  ${n>1?'<button class="btn" data-m="w">Wapen wisselen</button>':''}<button class="btn" data-m="fs">${fs?'Scherm normaal':'Volledig scherm'}</button></div>
+  <p class="keys">Lopen: joystick (links slepen) · A = actie · B = sprinten · mik-knop = scope · tik op de minikaart = grote kaart met marker</p>
+  <button class="btn ghost" id="leaveMenu">Verder spelen</button>`;$('menu').classList.add('on')}
+function menuClose(){$('menu').classList.remove('on');resume()}
+$('menuCard').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const m=b.dataset.m;
+  if(b.id==='leaveMenu'||m==='go')return menuClose();
+  if(m==='map'){menuClose();return bigOpen()}if(m==='stash'){menuClose();return openStash()}if(m==='snd'){menuClose();return sndPop()}
+  if(m==='w'){cycleW();toast(wstat(S.wcur).n);return}
+  if(m==='fs'){const d=document.documentElement;try{if(document.fullscreenElement||document.webkitFullscreenElement)(document.exitFullscreen||document.webkitExitFullscreen).call(document);else{const p=(d.requestFullscreen||d.webkitRequestFullscreen).call(d);p&&p.then&&p.then(()=>{try{screen.orientation.lock('landscape').catch(()=>{})}catch(_){}},()=>{})}}catch(_){}setTimeout(()=>{busy=false;menuOpen()},400)}});
+$('menu').addEventListener('click',e=>{if(e.target.id==='menu')menuClose()});
+function gsmOpen(app){if(busy&&!$('gsm').classList.contains('on'))return;if(!busy)pause();const b=$('gsmCard'),d=new Date(),hh=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
+  const head=t=>`<div class="phd"><span>${t}</span><span>${hh}</span></div>`,back='<button class="btn ghost" data-g="home" style="margin-top:0">← Terug</button>';
+  if(!app||app==='home'){const apps=[['map','🗺','Kaart','#2a5ad0'],['stash','🎒','Stash','#7a3fa0'],['wap','🔫','Wapens','#c0392b'],['snd','🔊','Geluid','#111'],['stats','📊','Stats','#3d3050'],['wp','📍',S.wp?'Marker weg':'Marker','#c2185b'],['help','❓','Hulp','#2a8a3a'],['menu','☰','Pauze','#555c6e']];
+    b.innerHTML=head('GEELFOON')+`<div class="apps">${apps.map(([k,i,n,c])=>`<button class="app" data-g="${k}" style="background:${c}"><span>${i}</span>${n}</button>`).join('')}</div><button class="btn ghost" id="leaveGsm">Gsm wegsteken</button>`}
+  else if(app==='wap'){const ids=Object.keys(S.weapons);b.innerHTML=head('WAPENS')+back+(ids.length?`<div class="wl">${ids.map(id=>{const w=wstat(id);return `<button class="btn${id===S.wcur?'':' ghost'}" data-wsel="${id}">${id===S.wcur?'✓ ':''}${w.n} · ${S.weapons[id]} kogels</button>`}).join('')}</div>`:'<p class="say">Nog geen wapens. Koop er bij de garage van Driss, met respect.</p>')}
+  else if(app==='stats'){const st=S.st;b.innerHTML=head('STATS')+back+`<div class="sgrid" style="margin-top:8px"><div><span>Level</span>${level()}</div><div><span>Munten</span>${S.coins}</div><div><span>Respect</span>${S.rep}</div><div><span>Verkocht</span>${S.sold||0} g</div><div><span>Gelopen</span>${Math.round((st.walk||0)/1.3)} m</div><div><span>Gereden</span>${Math.round((st.drive||0)/1.3)} m</div><div><span>Achtervolgingen</span>${st.chases||0}</div><div><span>Ontsnapt</span>${st.escapes||0}</div><div><span>Agenten neer</span>${st.cops||0}</div><div><span>Gepakt</span>${S.arrests||0}</div></div>`}
+  else if(app==='help'){b.innerHTML=head('HULP')+back+`<p class="say">Koop wiet bij een dealer (groene pijl), verkoop aan klanten (blauwe pijl) voor munten en respect. Met respect koop je wapens bij Driss. Zet op de kaart een marker: de roze pijl wijst je de weg. Pas op voor de politie en hun zichtcirkel.</p>`}
+  $('gsm').classList.add('on')}
+function gsmClose(){$('gsm').classList.remove('on');resume()}
+$('gsmCard').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='leaveGsm')return gsmClose();
+  if(b.dataset.wsel){S.wcur=b.dataset.wsel;save();wpnUi();FX.buy();return gsmOpen('wap')}
+  const g=b.dataset.g;if(!g)return;if(g==='home'||g==='wap'||g==='stats'||g==='help')return gsmOpen(g);
+  if(g==='wp'){if(S.wp){S.wp=null;save();toast('Marker weg.');return gsmOpen('home')}gsmClose();return bigOpen()}
+  gsmClose();if(g==='map')bigOpen();else if(g==='stash')openStash();else if(g==='snd')sndPop();else if(g==='menu')menuOpen()});
+$('gsm').addEventListener('click',e=>{if(e.target.id==='gsm')gsmClose()});
+$('menuB').addEventListener('click',()=>{audio();$('menu').classList.contains('on')?menuClose():menuOpen()});
+$('gsmB').addEventListener('click',()=>{audio();$('gsm').classList.contains('on')?gsmClose():gsmOpen()});
+addEventListener('keydown',e=>{if(e.key==='Escape'){if($('menu').classList.contains('on'))menuClose();else if(!busy)menuOpen()}if((e.key==='p'||e.key==='P')&&!busy)gsmOpen()});
+
 $('mini').addEventListener('click',()=>{audio();bigOpen()});
 {const bm=$('bigmap'),cv=$('bigCv'),PT=new Map();let g0=null;
   const lpos=el=>{let x=0,y=0;for(let e=el;e;e=e.offsetParent){x+=e.offsetLeft+(e!==el?e.clientLeft:0);y+=e.offsetTop+(e!==el?e.clientTop:0)}return [x,y]};
