@@ -1208,7 +1208,7 @@ function ui(){
   const hp=$('highP');if(high){hp.style.display='flex';hp.textContent=`${high.e.k} · ${Math.ceil((high.until-performance.now())/1000)}s`}else hp.style.display='none';
   const st=streetAt(P.x,P.z)||ZONES[zoneAt(P.x,P.z)].n,nd=nearestOf(dealers);
   if(P.in){$('near').innerHTML=`<b>${ROOMDEF[P.in].n}</b> · binnen`;}else $('near').innerHTML=(S.wp?`<b style="color:#ff3bd0">◆ ${Math.round(Math.hypot(S.wp.x-P.x,S.wp.z-P.z)/1.3)} m</b> · `:'')+(st?`<b>${st}</b> · `:'')+(P.car?`<b>${Math.round(Math.abs(P.car.speed)*3.6)} km/u</b>`:nd?`Dealer <b>${nd.e.who.n}</b> ${Math.round(nd.d/1.3)} m`:'');
-  const it=busy?null:nearestAct(),pr=$('prompt');if(it){pr.innerHTML=promptText(it);pr.style.display='block'}else pr.style.display='none';
+  const it=busy?null:nearestAct(),pr=$('prompt');if(it&&it.k!=='exit'){pr.innerHTML=promptText(it);pr.style.display='block'}else pr.style.display='none';
 }
 
 // ================= panelen
@@ -3086,7 +3086,7 @@ function bassApp(b,back){BM.app=1;$('owPhT').textContent='BASSMENT';if(!BM.list.
 $('owRadio').addEventListener('click',()=>{BM.hold=false});
 {const b=$('owRadio');if(b)b.textContent='📻 BASSMENT'}
 // ---------- nieuwe versie online? Dan één keer vanzelf herladen (gsm's houden oude bestanden lang bij)
-const OWVER='370ba90728';
+const OWVER='e59230593f';
 function owVerCheck(){fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=v.trim();if(!v||v===OWVER||OWVER.length!==10)return;const k='owReload'+v;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1);
   if(typeof S!=='undefined'&&ready&&!MS.id&&!WANT.on)try{save()}catch(e){}location.reload()}).catch(()=>{})}
 owVerCheck();addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(TITLE.on||busy))owVerCheck()});
