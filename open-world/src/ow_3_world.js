@@ -126,7 +126,7 @@ function polTick(dt,t){
   if(POL.heli){const h=POL.heli;h.x+=(P.x-h.x)*Math.min(1,dt*.5);h.z+=(P.z-h.z)*Math.min(1,dt*.5);h.g.position.set(h.x,32,h.z);h.rot.rotation.y+=dt*25;if(AC&&Math.random()<dt*6)nz(now(),.06,'lowpass',180,.05,SFX)}}
 // dichtste kruispunt zonder afstandsgrens
 function polNode(x,z){let b=null,bd=1e9;for(const n of NAV){const d=Math.hypot(n.x-x,n.z-z);if(d<bd){bd=d;b=n}}return b}
-function polCop(x,z,swat){spawnCop(0);const e=cops[cops.length-1];const p=freeNear(x,z);e.x=p.x;e.z=p.z;e.w=null;if(swat){e.hp=160;e.g.traverse(o=>{if(o.isMesh&&o.material&&o.material.color&&o.material.color.getHexString()==='203a78')o.material=MAT('#1a1a1e')})}POL.extra.push(e);return e}
+function polCop(x,z,swat){spawnCop(0);const e=cops[cops.length-1];const p=freeNear(x,z);e.x=p.x;e.z=p.z;e.w=null;if(swat&&e.g.userData.recolor){e.hp=160;e.g.userData.recolor('Shirt','#1a1a1e');e.g.userData.recolor('Vest','#2a2a2e');e.g.userData.recolor('Hat','#111')}else if(swat){e.hp=160;e.g.traverse(o=>{if(o.isMesh&&o.material&&o.material.color&&o.material.color.getHexString()==='203a78')o.material=MAT('#1a1a1e')})}POL.extra.push(e);return e}
 function polRoadblock(){const c=P.car,ax=P.x+Math.cos(c.a)*75,az=P.z+Math.sin(c.a)*75;let best=null,bd=40;for(const s of segs){if(!s.c)continue;const d=segD(s,ax,az);if(d<bd){bd=d;best=s}}if(!best)return;
   const dx=best.x2-best.x1,dz=best.z2-best.z1,f=Math.max(0,Math.min(1,((ax-best.x1)*dx+(az-best.z1)*dz)/(best.len*best.len))),x=best.x1+dx*f,z=best.z1+dz*f,a=Math.atan2(dz,dx)+Math.PI/2;
   const cs=[-1,1].map(s=>{const v=spawnVeh('police',{x:x+Math.cos(a)*s*2.6,z:z+Math.sin(a)*s*2.6},a);v.rb=1;v.misV=0;return v});POL.rb.push({cars:cs,t:60});toast('Wegversperring verderop!',true)}

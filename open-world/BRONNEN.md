@@ -1,4 +1,4 @@
-# Bronnen en licenties: Blok Dealer Go, De Zilveren Klok
+# Bronnen en licenties: De Zilveren Klok
 
 Alles in deze versie is eigen werk of heeft een vrije licentie. Er zit niets uit GTA of andere commerciële spellen in: geen personages, missies, muziek, logo's of modellen.
 
@@ -31,3 +31,10 @@ Alle personages, bedrijven en gebeurtenissen zijn verzonnen. De legende van de Z
 - Kaart: OpenStreetMap-bijdragers (ODbL), zelfde gegevens als de webgame.
 - 3D-vormen: standaardvormen van Unreal Engine (/Engine/BasicShapes). Optioneel de Third Person-mannequin van Epic (Unreal-licentie).
 - Alle code eigen werk.
+
+## 3D-personages
+- **Ultimate Animated Character Pack** door Quaternius (quaternius.com), licentie **CC0** (publiek domein).
+  Bestanden in `chars/` zijn verkleind en samengevoegd (één materiaal, kleuren per vertex) zodat de game ze per persoon kan herkleuren.
+
+## Bibliotheken
+- three.js r149 + `GLTFLoader`, `SkeletonUtils` en `meshopt_decoder` uit three.js 0.147 (`lib/`), licentie **MIT**.
