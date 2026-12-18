@@ -44,7 +44,9 @@ const EFF={Sativa:{k:'Turbobenen',d:'Je loopt 50% sneller.',sp:1.5,mag:1.3,x:1},
 const WEAP={
  pistol:{n:'Pistool',rep:10,dmg:34,rate:.42,range:26,acc:.8,ammo:[12,10]},
  uzi:{n:'Uzi',rep:30,dmg:15,rate:.09,range:22,acc:.6,ammo:[40,15]},
- shotgun:{n:'Shotgun',rep:50,dmg:75,rate:.95,range:13,acc:.92,ammo:[8,15]}
+ shotgun:{n:'Shotgun',rep:50,dmg:75,rate:.95,range:13,acc:.92,ammo:[8,15]},
+ sniper:{n:'Sniper',rep:80,dmg:120,rate:1.3,range:60,acc:.97,ammo:[6,25]},
+ bazooka:{n:'Bazooka',rep:120,dmg:260,rate:1.8,range:55,acc:1,ammo:[2,60]}
 };
 const MAXL=60,xpFor=l=>l<=1?0:Math.round(15*Math.pow(l-1,1.7));
 const ROMAN=['','I','II','III','IV','V','VI','VII'];
@@ -422,7 +424,8 @@ function faceTex(){return canvasTex(512,256,(c)=>{c.clearRect(0,0,512,256);c.lin
     if(k===4){pupil(L,ey+2,8,10);pupil(R,ey+2,8,10);line([[L-11,ey-22],[L+9,ey-13]],6,br);line([[R-9,ey-13],[R+11,ey-22]],6,br);line([[mx-10,my+4],[mx,my],[mx+10,my+4]],4)}
     if(k===5){for(const x of [L,R]){line([[x-7,ey-7],[x+7,ey+7]],4);line([[x+7,ey-7],[x-7,ey+7]],4)}line([[mx-8,my+2],[mx+8,my+2]],4)}
     if(k===6){line([[L-8,ey-6],[L+6,ey],[L-8,ey+6]],4);line([[R+8,ey-6],[R-6,ey],[R+8,ey+6]],4);brows(3,3);c.fillStyle=dk;c.beginPath();c.ellipse(mx,my+2,8,6,0,0,7);c.fill()}}})}
-function faceInit(){const T=faceTex();T.anisotropy=1;CHR.fg=new THREE.PlaneGeometry(1,1);
+function gunCalib(){const cl=THREE.SkeletonUtils.clone(CHR.tpl.Casual_Male);const mx=new THREE.AnimationMixer(cl),c=CHR.clips.find(a=>a.name==='Shoot_OneHanded');if(!c)return;const a=mx.clipAction(c);a.play();mx.setTime(c.duration*.45);cl.updateMatrixWorld(true);let f=null;cl.traverse(o=>{if(o.isBone&&o.name==='FistR')f=o});if(!f)return;CHR.gunQ=f.getWorldQuaternion(new THREE.Quaternion()).invert()}
+function faceInit(){try{gunCalib()}catch(e){}const T=faceTex();T.anisotropy=1;CHR.fg=new THREE.PlaneGeometry(1,1);
   CHR.fm=[0,1,2,3,4,5,6].map(k=>{const t=T.clone();t.needsUpdate=true;t.repeat.set(.25,.5);t.offset.set((k%4)*.25,k<4?.5:0);return new THREE.MeshLambertMaterial({map:t,alphaTest:.5})});
   const v=new THREE.Vector3(),q=new THREE.Quaternion(),hs=new THREE.Vector3(),fi=CHS.indexOf('Face');
   for(const n of CHN){const tp=CHR.tpl[n];tp.updateMatrixWorld(true);let sk=null,head=null;tp.traverse(o=>{if(o.isSkinnedMesh)sk=o;if(o.isBone&&o.name==='Head')head=o});if(!sk||!head)continue;
@@ -460,8 +463,8 @@ function chAnim(g,u,t,mv,sp,aim){let dt=u.lt===undefined?0:t-u.lt;u.lt=t;if(dt<0
   if(far&&u.acc<.1)return;
   u.mx.update(u.acc);u.acc=0}
 function chHat(u,mesh,y=0){const h=u.bones.Head;if(!h)return;const k=new THREE.Vector3();u.body.updateMatrixWorld(true);h.getWorldScale(k);mesh.scale.divide(k);mesh.position.divideScalar(k.y);mesh.position.y+=y/k.y;h.add(mesh)}
-function chGun(u){const f=u.bones.FistR;const gun=new THREE.Mesh(new THREE.BoxGeometry(.08,.12,.4),MAT('#111'));if(!f){u.aR.add(gun);return gun}
-  const k=new THREE.Vector3();u.body.updateMatrixWorld(true);f.getWorldScale(k);gun.scale.set(1/k.x,1/k.y,1/k.z);gun.position.set(0,.05/k.y,.12/k.z);f.add(gun);return gun}
+function chGun(u){const f=u.bones.FistR;const gun=new THREE.Object3D();if(!f){u.aR.add(gun);u.gun=gun;gunFor(u,'pistol');return gun}
+  const k=new THREE.Vector3();u.body.updateMatrixWorld(true);f.getWorldScale(k);gun.scale.set(1/k.x,1/k.y,1/k.z);if(CHR.gunQ){gun.quaternion.copy(CHR.gunQ);gun.position.set(0,0,0)}else gun.position.set(0,.05/k.y,.12/k.z);f.add(gun);u.gun=gun;gunFor(u,'pistol');return gun}
 // mensengrootte: model is 2 eenheden hoog -> x0,92 = ongeveer 1,85 m (auto's zijn ±4,3 m lang)
 const HUMS=.92,CHWALK=1.9,CHRUN=3.4;
 function humanCH(o){const g=new THREE.Group(),cop=!!o.cop,ty=o.type||'norm',sk=o.skin||pick(SKIN);
@@ -850,7 +853,7 @@ function wantTick(dt){
 }
 function unWatch(c){c.mode='patrol';c.eye.visible=false;c.w=null}
 let heat=0;
-function tracer(x1,z1,x2,z2,col=0xffe08a){const g=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x1,1.5,z1),new THREE.Vector3(x2,1.4,z2)]);const l=new THREE.Line(g,new THREE.LineBasicMaterial({color:col}));scene.add(l);tracers.push({l,t:.07})}
+function tracer(x1,z1,x2,z2,col=0xffe08a){const g=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x1,1.15,z1),new THREE.Vector3(x2,1.05,z2)]);const l=new THREE.Line(g,new THREE.LineBasicMaterial({color:col}));scene.add(l);tracers.push({l,t:.07})}
 function scare(x,z,r=38){for(const e of [...civs,...dealers,...klanten])if(Math.hypot(e.x-x,e.z-z)<r)e.flee=rnd(5,8)}
 function alertCops(x,z,r=70){for(const c of cops)if(c.mode==='patrol'&&Math.hypot(c.x-x,c.z-z)<r)setChase(c)}
 function setChase(c){if(c.mode==='dead')return;if(!WANT.on&&S.tut>=5)wanted(1);if(c.mode!=='chase'){if(!cops.some(k=>k.mode==='chase'))ST('chases');unOff(c);c.mode='chase';c.lost=0;c.alert.visible=true;if(c.eye)c.eye.visible=false;c.edge.material.color.set('#ff3a4a');c.fill.material.color.set('#ff3a4a')}}
@@ -858,16 +861,17 @@ function fire(){
   if(busy||P.car||P.fireT>0)return;if(!S.wcur)return owPunch();const w=wstat(S.wcur);
   if(!(S.weapons[S.wcur]>0)){FX.empty();toast('Geen kogels meer. Koop er bij de garage.',true);P.fireT=.5;return}
   S.weapons[S.wcur]--;P.fireT=w.rate;P.aimT=.5;wpnUi();save();
-  let tgt=null,bd=1e9;
+  let tgt=null,bd=1e9;const bz=S.wcur==='bazooka';
   for(const c of [...cops,...OWE]){if(c.mode==='dead')continue;if(!c.enemy&&OWE.length&&!WANT.on)continue;const d=Math.hypot(c.x-P.x,c.z-P.z);if(d>w.range)continue;let da=Math.abs(((Math.atan2(c.z-P.z,c.x-P.x)-P.a)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI);const sc=d+da*12;if((da<1.2||d<8)&&sc<bd&&los(P.x,P.z,c.x,c.z)){bd=sc;tgt=c}}
   let civ=null;if(!tgt){for(const c of civs){if(c.dead)continue;const d=Math.hypot(c.x-P.x,c.z-P.z);if(d>w.range)continue;const da=Math.abs(((Math.atan2(c.z-P.z,c.x-P.x)-P.a)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI);const sc=d+da*12;if((da<.9||d<5)&&sc<bd&&los(P.x,P.z,c.x,c.z)){bd=sc;civ=c}}if(civ)tgt=civ}
   if(tgt)P.a=Math.atan2(tgt.z-P.z,tgt.x-P.x);
   const ex=tgt?tgt.x:P.x+Math.cos(P.a)*w.range,ez=tgt?tgt.z:P.z+Math.sin(P.a)*w.range;
-  tracer(P.x+Math.cos(P.a)*.6,P.z+Math.sin(P.a)*.6,ex+rnd(-.3,.3),ez+rnd(-.3,.3));bang(1,S.wcur==='shotgun'?.6:1);
+  if(bz){owRocket(tgt);scare(P.x,P.z);heat=Math.max(heat,40);if(S.weapons[S.wcur]===0)toast(`${w.n}: leeg!`,true);return}
+  owShot(w,tgt,S.wcur);bang(S.wcur==='sniper'?1.3:1,S.wcur==='shotgun'?.6:S.wcur==='sniper'?.45:1);
   scare(P.x,P.z);if(!owQuietGuns())heat=Math.max(heat,20);
-  if(civ){if(Math.random()<w.acc)hitCiv(civ,w.dmg);if(!owQuietGuns())alertCops(P.x,P.z,60)}
-  else if(tgt&&tgt.enemy){if(Math.random()<w.acc){tgt.hp-=w.dmg;owHitEnemy(tgt)}if(!owQuietGuns())alertCops(P.x,P.z,35)}
-  else if(tgt){setChase(tgt);alertCops(P.x,P.z,60);if(Math.random()<w.acc){tgt.hp-=w.dmg;if(tgt.hp<=0)killCop(tgt)}}
+  if(civ){if(Math.random()<w.acc){hitCiv(civ,w.dmg);owBlood(civ,civ.dead)}if(!owQuietGuns())alertCops(P.x,P.z,60)}
+  else if(tgt&&tgt.enemy){if(Math.random()<w.acc){tgt.hp-=w.dmg;owHitEnemy(tgt);owBlood(tgt,tgt.hp<=0)}if(!owQuietGuns())alertCops(P.x,P.z,35)}
+  else if(tgt){setChase(tgt);alertCops(P.x,P.z,60);if(Math.random()<w.acc){tgt.hp-=w.dmg;owBlood(tgt,tgt.hp<=0);if(tgt.hp<=0)killCop(tgt)}}
   else if(!owQuietGuns())alertCops(P.x,P.z,45);
   if(S.weapons[S.wcur]===0)toast(`${w.n}: leeg!`,true);
 }

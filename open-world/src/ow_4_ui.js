@@ -151,7 +151,7 @@ function owUpdate(dt,t){owTime(dt);padTick();misTick(dt);enemyTick(dt);polTick(d
   if(GNOME){const gx=GNOME.position.x,gz=GNOME.position.z,d=Math.hypot(P.x-gx,P.z-gz);if(d>60){GNOME.position.set(P.x-2,0,P.z-2)}else if(d>2.2&&!P.car){GNOME.position.x+=(P.x-gx)/d*dt*3.4;GNOME.position.z+=(P.z-gz)/d*dt*3.4;GNOME.rotation.y=Math.atan2(P.x-gx,P.z-gz)}GNOME.position.y=gy(GNOME.position.x,GNOME.position.z)}
   if(SEPPE.g)animH(SEPPE.g,t,false)}
 function owUpdateIn(dt,t){owTime(dt);padTick();misTick(dt);tensionTick(dt)}
-function owRender(dt,t){if(!ready)return;dynRes();owSky(dt);chunkCull(dt);markTick(t);misArrow();enemyRender(t);guardRender(t);
+function owRender(dt,t){if(!ready)return;gunFxTick(dt);dynRes();owSky(dt);chunkCull(dt);markTick(t);misArrow();enemyRender(t);guardRender(t);
   rideTick(dt,t);
   if(EV.cur&&EV.cur.g&&!EV.cur.raw&&EV.cur.g.parent)place(EV.cur.g,EV.cur.x,EV.cur.z,EV.cur.a||0),EV.cur.lie&&(EV.cur.g.position.y=.35)}
 function owCaught(kind){if(MS.id){const m=MIS[MS.id];P.hp=100;WANT.on=false;WANT.stars=0;WANT.out=0;polReset();for(const c of cops)if(c.mode==='chase'){c.mode='patrol';c.alert.visible=false}misFail(kind==='dood'?'Je bent neergegaan.':'De politie heeft je opgepakt.');return true}

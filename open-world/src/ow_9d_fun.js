@@ -23,8 +23,8 @@ function owCarMove(c,K,nx,nz,dt){
     if(!best)for(const [tx,tz] of [[nx,oz],[ox,nz]])if(!bad(tx,tz)){const k=Math.hypot(tx-ox,tz-oz)/(step||1);if(!best||k>best.keep)best={x:tx,z:tz,keep:k}}
     const sp=Math.abs(c.speed);
     if(best&&best.keep>.2){c.x=best.x;c.z=best.z;if(c.speed>0){c.va=Math.atan2(best.z-oz,best.x-ox);const d=((c.va-c.a)%6.2832+9.4248)%6.2832-3.1416;c.a+=d*Math.min(1,dt*6)}const impact=1-best.keep;c.speed*=1-impact*Math.min(1,dt*6);
-      if(impact>.5&&sp>12){bang(.25,.2);owDriftCrash()}else if(sp>6&&Math.random()<dt*6)scrape()}
-    else{if(sp>8){bang(.4,.3);toast('Boem!',true);owCrash(c,sp);owDriftCrash()}c.speed*=-.25;c.va=c.a}}
+      if(impact>.5&&sp>12){bang(.25,.2);owDriftCrash();owCarImpact(c,sp,false)}else if(sp>6&&Math.random()<dt*6)scrape()}
+    else{if(sp>8){bang(.4,.3);toast('Boem!',true);owCrash(c,sp);owDriftCrash();owCarImpact(c,sp,true)}c.speed*=-.25;c.va=c.a}}
   // vast? (gas geven maar niet vooruit) dan even loswrikken
   carUnstick(c,K,dt)}
 // vast? (gas geven maar in 1 s nog geen meter verder) dan de neus naar de open kant draaien; lukt dat niet, terug op de weg zetten
