@@ -1,5 +1,5 @@
 // ================= OPEN WERELD 1: kern (toestand, instellingen, tijd, weer, plekken, menu's)
-// Nieuw in "Blok Dealer Go: De Zilveren Klok". Bestaande spelregels blijven; dit bouwt erop verder.
+// Nieuw in "De Zilveren Klok". Bestaande spelregels blijven; dit bouwt erop verder.
 function rng32(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function withSeed(seed,fn){const o=Math.random;Math.random=rng32(seed);try{return fn()}finally{Math.random=o}}
 function owDef(){return{v:1,day:1,hour:16.5,wx:'clear',wxT:3,done:{},f:{},pos:null,cloth:{},owned:{},vup:{},props:{},col:{fv:{},gr:{},bv:{}},clues:{},msgs:[],gram:[],wijk:{},kassa:0,payDay:1,bench:0,ending:null,best:{},hint:0,ride:'brommer',started:false,playT:0,news:0}}

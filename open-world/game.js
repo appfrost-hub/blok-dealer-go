@@ -1529,7 +1529,7 @@ fetch('geel3d_ow.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.jso
   setInterval(()=>{if(ready&&!busy)save()},5000);
 }).catch(e=>{console.error(e);$('loadT').textContent='De kaart kon niet laden. Herlaad de pagina.'});
 // ================= OPEN WERELD 1: kern (toestand, instellingen, tijd, weer, plekken, menu's)
-// Nieuw in "Blok Dealer Go: De Zilveren Klok". Bestaande spelregels blijven; dit bouwt erop verder.
+// Nieuw in "De Zilveren Klok". Bestaande spelregels blijven; dit bouwt erop verder.
 function rng32(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 function withSeed(seed,fn){const o=Math.random;Math.random=rng32(seed);try{return fn()}finally{Math.random=o}}
 function owDef(){return{v:1,day:1,hour:16.5,wx:'clear',wxT:3,done:{},f:{},pos:null,cloth:{},owned:{},vup:{},props:{},col:{fv:{},gr:{},bv:{}},clues:{},msgs:[],gram:[],wijk:{},kassa:0,payDay:1,bench:0,ending:null,best:{},hint:0,ride:'brommer',started:false,playT:0,news:0}}
@@ -2087,7 +2087,7 @@ function loadSlot(n){SLOT=n;try{localStorage.setItem('geelow_cur',n)}catch(e){}f
   if(sv){Object.assign(S,sv);S.up={walk:0,stam:0,car:0,...(sv.up||{})};S.st=S.st||{};S.wtier=S.wtier||{};S.trust=S.trust||{}}S.tut=99;owState();return !!sv}
 function owMenu(){TITLE.on=true;busy=true;$('owTitle').classList.add('on');document.body.classList.add('owT');titleMain()}
 function titleMain(){const el=$('owTitle'),cur=slotInfo(SLOT);
-  el.innerHTML=`<div><h1>BLOK DEALER GO<span>DE ZILVEREN KLOK</span></h1><small>Een verhaal uit Geel · alle personages en bedrijven zijn verzonnen</small></div>
+  el.innerHTML=`<div><h1>DE ZILVEREN KLOK</h1><small>Een verhaal uit Geel · alle personages en bedrijven zijn verzonnen</small></div>
   <div class="col">${cur?`<button class="btn" id="tiC">Verder spelen<br><small style="color:#141019">Plek ${SLOT} · dag ${cur.day} · ${cur.main}/17 verhaal</small></button>`:''}<button class="btn ${cur?'ghost':''}" id="tiN">Nieuw spel</button><button class="btn ghost" id="tiL">Bewaarplekken</button><button class="btn ghost" id="tiS">Instellingen</button><button class="btn ghost" id="tiH">Hoe speel je?</button><button class="btn ghost" id="tiK">Credits</button></div>
   <small>Werkt met aanraken, toetsenbord of een spelcontroller.</small>`;
   if(cur)$('tiC').onclick=()=>{audio();loadSlot(SLOT);titleGo(false)};
@@ -2119,7 +2119,7 @@ function owTitleCard(t,sub,cb){let el=$('owTC');if(!el){el=document.createElemen
   el.innerHTML=`<div style="font:10px var(--px);color:#ffcf3f;letter-spacing:2px">${esc(sub)}</div><div style="font:clamp(18px,calc(var(--vw)*6),30px)/1.3 var(--px);color:#fff;text-shadow:0 4px 0 #000;margin-top:10px">${esc(t)}</div>`;el.style.opacity=1;el.style.display='flex';FX.level();setTimeout(()=>{el.style.opacity=0;setTimeout(()=>{el.style.display='none';cb&&cb()},500)},1900)}
 
 // ---------- aftiteling (met bronnenlijst)
-const CREDITS=[['h1','BLOK DEALER GO'],['h1','DE ZILVEREN KLOK'],['p','Een verhaal uit Geel'],['h2','SPEL, VERHAAL EN CODE'],['p','Gemaakt met Claude Code (Anthropic) in opdracht van de speler-regisseur'],['h2','PERSONAGES'],['p','Robke Vervloet · Moeke Vervloet · Tante Rita · Bilal en Ilyas · Karim van Al Medina'],['p','Hoofdinspecteur Hilde Claes · Agent Dirk Boeckx · Meester Lode · Seppe · Jolien'],['p','Victor Mertens en Kempenrijk Vastgoed'],['p','Alle personages, bedrijven en merken zijn verzonnen. Gelijkenissen met echte personen zijn toevallig.'],
+const CREDITS=[['h1','DE ZILVEREN KLOK'],['p','Een verhaal uit Geel'],['h2','SPEL, VERHAAL EN CODE'],['p','Gemaakt met Claude Code (Anthropic) in opdracht van de speler-regisseur'],['h2','PERSONAGES'],['p','Robke Vervloet · Moeke Vervloet · Tante Rita · Bilal en Ilyas · Karim van Al Medina'],['p','Hoofdinspecteur Hilde Claes · Agent Dirk Boeckx · Meester Lode · Seppe · Jolien'],['p','Victor Mertens en Kempenrijk Vastgoed'],['p','Alle personages, bedrijven en merken zijn verzonnen. Gelijkenissen met echte personen zijn toevallig.'],
   ['h2','KAART'],['p','Straten en gebouwen van Geel: © OpenStreetMap-bijdragers (ODbL)'],['h2','MUZIEK'],['p','Kevin MacLeod (incompetech.com), CC BY 4.0'],['p','Overige muziek: zie README.md, bronnenlijst'],['h2','GELUID'],['p','Geluidseffecten en spanningsmuziek: live opgewekt in de browser (WebAudio)'],['p','Stemmen: spraak van je eigen toestel'],['h2','TECHNIEK'],['p','three.js (MIT-licentie)'],['p','Lettertypes: Press Start 2P, VT323, Bungee, Rubik (SIL Open Font License)'],['h2','MET DANK AAN'],['p','Iedereen in Geel die al eeuwen goed zorgt voor wie anders is.'],['p','En aan jou, om te spelen.'],['h1','EINDE']];
 function credits(ending,cb){const el=$('owCred'),r=$('owCredR');pause();el.classList.add('on');const top=ending?`<h1>${esc(ending)}</h1><p>&nbsp;</p>`:'';r.innerHTML=top+CREDITS.map(([t,x])=>`<${t}>${esc(x)}</${t}>`).join('')+'<p style="margin-top:40px;color:#c3b6d4">(tik om over te slaan)</p>';
   let y=LH(),stop=false;const step=()=>{if(stop)return;y-=1.1;r.style.top=y+'px';if(y<-r.offsetHeight)return fin();requestAnimationFrame(step)};const fin=()=>{if(stop)return;stop=true;el.classList.remove('on');el.onclick=null;resume();cb&&cb()};el.onclick=fin;requestAnimationFrame(step)}
@@ -2888,7 +2888,7 @@ function bassApp(b,back){BM.app=1;$('owPhT').textContent='BASSMENT';if(!BM.list.
 $('owRadio').addEventListener('click',()=>{BM.hold=false});
 {const b=$('owRadio');if(b)b.textContent='📻 BASSMENT'}
 // ---------- nieuwe versie online? Dan één keer vanzelf herladen (gsm's houden oude bestanden lang bij)
-const OWVER='c94eb20290';
+const OWVER='e4ad0ea41c';
 function owVerCheck(){fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=v.trim();if(!v||v===OWVER||OWVER.length!==10)return;const k='owReload'+v;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1);
   if(typeof S!=='undefined'&&ready&&!MS.id&&!WANT.on)try{save()}catch(e){}location.reload()}).catch(()=>{})}
 owVerCheck();addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(TITLE.on||busy))owVerCheck()});
