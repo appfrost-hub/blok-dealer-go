@@ -90,10 +90,11 @@ function owDeath(){pause();const bill=Math.ceil(S.coins*.1);
 
 // ---------- navigatie: één duidelijke pijl en een route op de minikaart
 let NAVT=0,NAVR=null,NAVG=null;
-function owNavTarget(){if(MS.id)return MS.st&&MS.st.tgt?{x:MS.st.tgt.x,z:MS.st.tgt.z,t:null}:null;
+function owNavTarget(){if(S.wp)return {x:S.wp.x,z:S.wp.z,t:'Marker'};if(MS.id)return MS.st&&MS.st.tgt?{x:MS.st.tgt.x,z:MS.st.tgt.z,t:null}:null;
   const nx=MAIN.find(k=>!S.ow.done[k]);if(!nx||!misAvailable(nx))return null;const g=GIVERS.find(x=>x.id===nx);return g?{x:g.x,z:g.z,t:MIS[nx].t}:null}
+function navAny(x,z){let b=null,bd=1e18;for(const n of NAV){const d=(n.x-x)**2+(n.z-z)**2;if(d<bd){bd=d;b=n}}return b}
 function owNavTick(dt){NAVT-=dt;const tg=P.in?null:owNavTarget();NAVG=tg;if(!tg){NAVR=null;return}
-  if(NAVT<=0){NAVT=1.5;const s=nearNode(P.x,P.z),g=nearNode(tg.x,tg.z);const r=s&&g&&astar(s,g);NAVR=r?r.map(n=>({x:n.x,z:n.z})):null}}
+  if(NAVT<=0){NAVT=1.5;const s=nearNode(P.x,P.z)||navAny(P.x,P.z),g=nearNode(tg.x,tg.z)||navAny(tg.x,tg.z);const r=s&&g&&astar(s,g);NAVR=r?r.map(n=>({x:n.x,z:n.z})):null}}
 function owMini(c,at,ok){if(!NAVG)return;
   if(NAVR&&NAVR.length>1){c.strokeStyle='rgba(255,207,63,.9)';c.lineWidth=2;c.beginPath();let q=at(P.x,P.z);c.moveTo(q[0],q[1]);for(const n of NAVR){q=at(n.x,n.z);c.lineTo(q[0],q[1])}q=at(NAVG.x,NAVG.z);c.lineTo(q[0],q[1]);c.stroke()}
   const W=c.canvas.width;let q=at(NAVG.x,NAVG.z);if(!ok(q)){const cx=W/2,a=Math.atan2(q[1]-cx,q[0]-cx);q=[cx+Math.cos(a)*(cx-5),cx+Math.sin(a)*(cx-5)]}

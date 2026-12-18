@@ -220,6 +220,18 @@ html body #mini{border:2px solid rgba(255,255,255,.4);border-radius:10px;box-sha
 html.land body #near{font-size:15px}
 html.land body #owObj{position:fixed;left:max(10px,env(safe-area-inset-left));top:calc(max(8px,env(safe-area-inset-top)) + 112px);max-width:calc(var(--vw)*30);font-size:14px}
 html body #owMenuB,html body #owPhoneB{background:rgba(12,9,18,.55);border:1px solid rgba(255,255,255,.25);border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.35);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#bigmap{flex-direction:row!important;align-items:stretch!important;justify-content:stretch!important;gap:10px;padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))!important}
+#bigmap .bmwrap{flex:1;min-width:0;position:relative;border:3px solid #ffcf3f;box-shadow:0 0 0 3px #000;background:#17121f}
+#bigCv{position:absolute!important;inset:0;width:100%!important;height:100%!important;border:0!important;box-shadow:none!important;touch-action:none}
+#bigmap .bmside{width:150px;flex:none;display:flex;flex-direction:column;gap:7px;overflow:auto}
+#bigmap .bmh{order:0!important;margin:0!important}
+#bigmap .bmz{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:4px;text-align:center}
+#bigmap .bmz .btn{padding:0;font-size:16px;min-height:44px}
+#bigmap .bmz b{font:10px var(--px);color:#fff}
+#bigmap .bmside .btn.ghost{margin:0;min-height:38px;width:100%}
+#bigmap .bmside .btn.red{min-height:44px;margin-top:auto}
+#bigmap .bmt{margin:0;font:16px/1.1 var(--vt);color:#c3b6d4}
+#bigmap .bml{display:grid!important;grid-template-columns:1fr 1fr;gap:2px 6px!important;margin:0!important;font:15px var(--vt)!important}
 </style>
 <script>
 // Altijd liggend op gsm/tablet. Staat de gsm rechtop, dan draaien we het hele spel 90 graden.
@@ -273,7 +285,13 @@ html body #owMenuB,html body #owPhoneB{background:rgba(12,9,18,.55);border:1px s
 <div id="toast"></div>
 <div id="nowP"></div>
 <div id="fade"></div>
-<div id="bigmap"><canvas id="bigCv"></canvas><div class="bmh">KAART · sleep = schuiven · tik = sluiten</div><div class="bml"><span style="color:#8ee05a">● dealer</span><span style="color:#6fd3ff">● klant</span><span style="color:#ffa53a">● zaak</span><span style="color:#ff3a4a">● politie</span><span>▲ jij</span></div></div>
+<div id="bigmap"><div class="bmwrap"><canvas id="bigCv"></canvas></div><div class="bmside">
+  <div class="bmh">KAART</div>
+  <div class="bmz"><button class="btn" id="bmOut" aria-label="Uitzoomen">−</button><b id="bmZ">1x</b><button class="btn" id="bmIn" aria-label="Inzoomen">+</button></div>
+  <button class="btn ghost" id="bmMe">Naar mij</button><button class="btn ghost" id="bmDel">Marker weg</button>
+  <p class="bmt">Tik = marker zetten · tik op marker = weg · slepen = schuiven · 2 vingers = zoomen</p>
+  <div class="bml"><span style="color:#ff3bd0">◆ marker</span><span style="color:#ffcf3f">● doel/route</span><span style="color:#8ee05a">● dealer</span><span style="color:#6fd3ff">● klant</span><span style="color:#ffa53a">● zaak</span><span style="color:#ff3a4a">● politie</span><span>▲ jij</span></div>
+  <button class="btn red" id="bmClose">Sluiten</button></div></div>
 <div id="osm">Kaart: © OpenStreetMap-bijdragers</div>
 <div id="load"><div><h1>DE ZILVEREN KLOK</h1><p id="loadT">Geel wordt gebouwd…</p></div></div>
 
@@ -291,6 +309,6 @@ html body #owMenuB,html body #owPhoneB{background:rgba(12,9,18,.55);border:1px s
 </script>
 <script src="../three.min.js"></script>
 <script src="lib/meshopt_decoder.js"></script><script src="lib/GLTFLoader.js"></script><script src="lib/SkeletonUtils.js"></script>
-<script src="game.js?v=6e38f2391e"></script>
+<script src="game.js?v=53860a72b7"></script>
 </body>
 </html>
