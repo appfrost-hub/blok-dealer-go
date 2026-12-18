@@ -238,6 +238,20 @@ body.aiming #prompt,body.aiming #hint,body.aiming #osm{display:none!important}
 :root{--vw:1vw;--vh:1vh;--vmin:1vmin}
 html.rot body{position:fixed;left:0;top:0;width:calc(var(--vw)*100);height:calc(var(--vh)*100);transform-origin:0 0;transform:rotate(90deg) translateY(-100%)}
 html.rot .card{touch-action:pan-x pan-y}
+
+/* ===== interactieve kaart ===== */
+#bigmap{flex-direction:row!important;align-items:stretch!important;justify-content:stretch!important;gap:10px;padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))!important}
+#bigmap .bmwrap{flex:1;min-width:0;position:relative;border:3px solid #ffcf3f;box-shadow:0 0 0 3px #000;background:#17121f}
+#bigCv{position:absolute!important;inset:0;width:100%!important;height:100%!important;border:0!important;box-shadow:none!important;touch-action:none}
+#bigmap .bmside{width:150px;flex:none;display:flex;flex-direction:column;gap:7px;overflow:auto}
+#bigmap .bmh{order:0!important;margin:0!important}
+#bigmap .bmz{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;gap:4px;text-align:center}
+#bigmap .bmz .btn{padding:0;font-size:16px;min-height:44px}
+#bigmap .bmz b{font:10px var(--px);color:#fff}
+#bigmap .bmside .btn.ghost{margin:0;min-height:38px;width:100%}
+#bigmap .bmside .btn.red{min-height:44px;margin-top:auto}
+#bigmap .bmt{margin:0;font:16px/1.1 var(--vt);color:#c3b6d4}
+#bigmap .bml{display:grid!important;grid-template-columns:1fr 1fr;gap:2px 6px!important;margin:0!important;font:15px var(--vt)!important}
 </style>
 <script>
 // Altijd liggend spelen op gsm/tablet, zonder te moeten draaien.
@@ -291,7 +305,13 @@ html.rot .card{touch-action:pan-x pan-y}
 <div id="toast"></div>
 <div id="nowP"></div>
 <div id="fade"></div>
-<div id="bigmap"><canvas id="bigCv"></canvas><div class="bmh">KAART · sleep = schuiven · tik = sluiten</div><div class="bml"><span style="color:#8ee05a">● dealer</span><span style="color:#6fd3ff">● klant</span><span style="color:#ffa53a">● zaak</span><span style="color:#ff3a4a">● politie</span><span>▲ jij</span></div></div>
+<div id="bigmap"><div class="bmwrap"><canvas id="bigCv"></canvas></div><div class="bmside">
+  <div class="bmh">KAART</div>
+  <div class="bmz"><button class="btn" id="bmOut" aria-label="Uitzoomen">−</button><b id="bmZ">1x</b><button class="btn" id="bmIn" aria-label="Inzoomen">+</button></div>
+  <button class="btn ghost" id="bmMe">Naar mij</button><button class="btn ghost" id="bmDel">Marker weg</button>
+  <p class="bmt">Tik = marker zetten · tik op marker = weg · slepen = schuiven · 2 vingers = zoomen</p>
+  <div class="bml"><span style="color:#ff3bd0">◆ marker</span><span style="color:#8ee05a">● dealer</span><span style="color:#6fd3ff">● klant</span><span style="color:#ffa53a">● zaak</span><span style="color:#ff3a4a">● politie</span><span>▲ jij</span></div>
+  <button class="btn red" id="bmClose">Sluiten</button></div></div>
 <div id="osm">Kaart: © OpenStreetMap-bijdragers</div>
 <div id="load"><div><h1>SEFFES DEALEN</h1><p class="sub">Nen deal in de Kempen</p><p id="loadT">Geel wordt gebouwd…</p></div></div>
 
