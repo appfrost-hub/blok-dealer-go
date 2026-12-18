@@ -12,13 +12,13 @@ zodat het spel op elk moment speelbaar blijft als het werk halverwege moet stopp
 > Prestaties: op gsm moet het minstens zo vlot blijven als ervoor. Zware dingen alleen bij beeldkwaliteit "Hoog" of op pc.
 
 ## Stappen
-1. **Speelbaarheid eerst** (klein, snel):
+1. ✅ **Speelbaarheid eerst** (klein, snel):
    - Alleen De Zilveren Klok op de link (root stuurt door naar `open-world/`).
    - Geen muzieknaam in beeld.
    - HUD-vakjes duidelijker maar kleiner en minder in de weg.
    - Grote kaart: zoomen, verschuiven, marker zetten, pijl en afstand naar de marker.
    - Cheat voor alle voertuigen met alle upgrades.
-2. **Gebouwen realistischer** (het grootste zichtbare verschil):
+2. 🔶 **Gebouwen realistischer** (het grootste zichtbare verschil): gevels, ramen, deuren, winkelpuien, kroonlijsten en verlichte ramen zijn KLAAR (`FACADES` in base.js). Nog te doen: pannen-textuur op daken, stoep- en wegtextuur.
    - Gevels met echte textuur (baksteen in verschillende kleuren, pleister), gemaakt met canvas in de code (geen downloads nodig).
    - Ramen met kozijn, dorpel en weerkaatsing; 's avonds sommige ramen verlicht.
    - Daken: schuine pannendaken op lage huizen, platte daken met rand op hoge gebouwen.
@@ -29,4 +29,4 @@ zodat het spel op elk moment speelbaar blijft als het werk halverwege moet stopp
 5. **Afwerking**: geluid, kleine details (vuilbakken, fietsen, verkeersborden), laadtijd en prestaties nakijken.
 
 ## Als het werk moet stoppen
-Elke stap staat apart op GitHub. Wat af is, werkt. Begin de volgende keer bij de eerste stap die hierboven nog niet is aangevinkt in `CLAUDE.md`.
+Elke stap staat apart op GitHub. Wat af is, werkt. Begin de volgende keer bij de eerste stap hierboven zonder ✅.
