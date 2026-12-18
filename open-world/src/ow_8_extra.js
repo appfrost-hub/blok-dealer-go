@@ -13,6 +13,7 @@ const CODES={
   ZENNEKLAP:{d:'Politie negeert je (aan/uit)',t:'nocops',fn:()=>{WANT.on=false;WANT.stars=0;WANT.out=0;polReset();for(const c of cops)if(c.mode==='chase'){c.mode='patrol';c.alert.visible=false}}},
   ZONNEKEN:{d:'Mooi weer en middag',fn:()=>{S.ow.wx='clear';S.ow.hour=13;return 'Zonneken!'}},
   SLIMJIM:{d:'De slim jim: elke auto openen, ook onder level 5',fn:()=>{S.tool=1;CH().jim=1;if(tool){scene.remove(tool.g);scene.remove(tool.beam);tool=null}FX.tool();save();return 'Slim jim! Elke auto gaat nu open.'}},
+  GARAGE:{d:'Alle voertuigen, met alle upgrades erop',fn:()=>{const o=S.ow;for(const k in VK){o.owned[k]=1;o.vup[k]=3}S.up.car=UPMAX;S.up.walk=Math.max(S.up.walk||0,UPMAX);S.up.stam=Math.max(S.up.stam||0,UPMAX);S.tool=1;CH().jim=1;save();return 'Alle voertuigen, volledig getuned! Roep ze op via je telefoon (Voertuigen).'}},
   GADGETS:{d:'Alle gadgets van Elektro Kempen',fn:()=>{for(const g of GADGETS)owGad()[g.id]=1;return 'Alle gadgets!'}},
 };
 function chRun(code){code=String(code||'').toUpperCase().replace(/[^A-Z]/g,'');if(code==='ADMIN'){CH().admin=1;chSave();return 'Admin-modus aan.'}
