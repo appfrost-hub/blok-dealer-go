@@ -50,7 +50,7 @@ function gadTick(dt){const g=owGad(),rb=$('owRadio'),show=!P.in&&(P.car&&!vkOf(P
   if(g.watch&&!P.in){if(!w){w=document.createElement('div');w.id='owWatch';w.style.cssText='position:fixed;z-index:3;right:max(10px,env(safe-area-inset-right));top:calc(max(8px,env(safe-area-inset-top)) + 150px);background:#141019;border:3px solid #2ee6ff;color:#2ee6ff;font:11px var(--px);padding:6px 8px;pointer-events:none;text-align:right';document.body.appendChild(w)}
     const sp=P.car?Math.abs(P.car.speed)*3.6:(P.mv?(P.run?10:4.8)*3.6*chSp():0),tg=NAVG,txt=`⌚ ${Math.round(sp)} km/u`+(tg?`<br>DOEL ${Math.round(Math.hypot(tg.x-P.x,tg.z-P.z))} m`:'');if(w.dataset.t!==txt){w.dataset.t=txt;w.innerHTML=txt}w.style.display='block'}else if(w)w.style.display='none';
   SCANT-=.25;if(g.scan&&!P.in&&SCANT<=0){let n=1e9;for(const c of cops)if(c.mode!=='dead')n=Math.min(n,Math.hypot(c.x-P.x,c.z-P.z));for(const c of cars)if(c.police&&c!==P.car)n=Math.min(n,Math.hypot(c.x-P.x,c.z-P.z));
-    if(n<55){SCANT=12;bang(.12,.08);toast('📡 Scanner: politie op '+Math.round(n)+' m!')}}}
+    if(n<55){SCANT=12;bang(.12,.08)}}}
 
 // ---------- controller: menu's bedienen met de pijltjes, knoppen zoals op PS/Xbox
 const PADN={el:null};

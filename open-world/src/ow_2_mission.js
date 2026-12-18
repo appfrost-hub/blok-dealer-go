@@ -47,7 +47,7 @@ function enemyTick(dt){for(const e of OWE){if(e.mode==='dead'){e.dead+=dt;contin
     if(d>want+2||!los(e.x,e.z,P.x,P.z)){toward(e,P.x,P.z,e.sp,dt);e.mv=true}else if(d<want-3){toward(e,e.x-(P.x-e.x),e.z-(P.z-e.z),e.sp*.6,dt);e.mv=true}else e.mv=false;
     e.cool-=dt;if(e.cool<=0&&d<(e.melee||e.unarmed?2:30)&&los(e.x,e.z,P.x,P.z)){e.cool=e.melee||e.unarmed?1:rnd(.9,1.7);if(!(e.melee||e.unarmed)){tracer(e.x,e.z,P.x+rnd(-1,1),P.z+rnd(-1,1),0xff8a5a);bang(.35,.9)}
       let ch=e.acc*(P.car?.6:1)*(P.run?.7:1);if(inCover(e.x,e.z))ch*=.3;if(Math.random()<ch)hurt(e.dmg*(MS.easy?.6:1))}}}
-function enemyRender(t){for(const e of OWE){if(e.mode==='dead'){e.g.rotation.x=-Math.min(Math.PI/2,e.dead*4);continue}place(e.g,e.x,e.z,e.a);animH(e.g,t+e.ph,e.mv,12,e.mode==='attack'&&!e.unarmed)}}
+function enemyRender(t){for(const e of OWE){if(e.mode==='dead'){if(e.g.userData.mx){e.g.userData.dead=1;animH(e.g,t+e.ph,false)}else e.g.rotation.x=-Math.min(Math.PI/2,e.dead*4);continue}place(e.g,e.x,e.z,e.a);e.g.userData.mood=e.mode==='attack'?4:0;animH(e.g,t+e.ph,e.mv,12,e.mode==='attack'&&!e.unarmed)}}
 function clearEnemies(){for(const e of OWE.slice())scene.remove(e.g);OWE.length=0}
 
 // ---------- bewakers met kijkhoek (infiltratie)
