@@ -423,14 +423,20 @@ function chState(u,st,fade=.18,ts=1){const a=u.acts[st]||u.acts.Idle;if(u.cur===
   if(st==='Death'||st==='Jump'){a.setLoop(THREE.LoopOnce,1);a.clampWhenFinished=true}
   a.reset();a.timeScale=ts;a.play();if(u.cur)u.cur.crossFadeTo(a,fade,false);u.cur=a}
 function chAnim(g,u,t,mv,sp,aim){let dt=u.lt===undefined?0:t-u.lt;u.lt=t;if(dt<0||dt>.25)dt=.016;
-  let st='Idle',ts=1;if(g===P.g&&P.jy>0)st='Jump';else if(u.dead)st='Death';else if(aim)st='Shoot_OneHanded';else if(mv){if(sp>12){st=u.acts.Run?'Run':'Walk';ts=sp/16}else{st='Walk';ts=Math.max(.45,sp/9)}}
-  if(aim&&mv)st=sp>12?'Run':'Walk';
-  chState(u,st,.18,ts);u.acc=(u.acc||0)+dt;
-  const far=g!==P.g&&(Math.abs(g.position.x-P.x)+Math.abs(g.position.z-P.z))>70;if(far&&u.acc<.1)return;
+  // snelheid meten uit de echte verplaatsing, zodat de voeten niet over de grond glijden
+  const x=g.position.x,z=g.position.z;if(u.px!==undefined&&dt>0){let v=Math.hypot(x-u.px,z-u.pz)/dt;if(v>30)v=u.v||0;u.v=(u.v||0)+(v-(u.v||0))*Math.min(1,dt*9)}u.px=x;u.pz=z;
+  const sc=g.scale.x||1,V=u.v||0,rel=V/sc;let st='Idle',ts=1;
+  if(u.ride)st='SitDown';else if(g===P.g&&P.jy>0)st='Jump';else if(u.dead)st='Death';
+  else if(V>.35){const run=rel>2.75&&u.acts.Run;st=run?'Run':'Walk';ts=Math.max(.6,Math.min(2.4,rel/(run?CHRUN:CHWALK)))}
+  else if(aim)st='Shoot_OneHanded';
+  chState(u,st,st==='Walk'||st==='Run'?.25:.18,ts);u.acc=(u.acc||0)+dt;
+  const far=g!==P.g&&(Math.abs(x-P.x)+Math.abs(z-P.z))>70;if(far&&u.acc<.1)return;
   u.mx.update(u.acc);u.acc=0}
 function chHat(u,mesh,y=0){const h=u.bones.Head;if(!h)return;const k=new THREE.Vector3();u.body.updateMatrixWorld(true);h.getWorldScale(k);mesh.scale.divide(k);mesh.position.divideScalar(k.y);mesh.position.y+=y/k.y;h.add(mesh)}
 function chGun(u){const f=u.bones.FistR;const gun=new THREE.Mesh(new THREE.BoxGeometry(.08,.12,.4),MAT('#111'));if(!f){u.aR.add(gun);return gun}
   const k=new THREE.Vector3();u.body.updateMatrixWorld(true);f.getWorldScale(k);gun.scale.set(1/k.x,1/k.y,1/k.z);gun.position.set(0,.05/k.y,.12/k.z);f.add(gun);return gun}
+// mensengrootte: model is 2 eenheden hoog -> x0,92 = ongeveer 1,85 m (auto's zijn ±4,3 m lang)
+const HUMS=.92,CHWALK=1.9,CHRUN=3.4;
 function humanCH(o){const g=new THREE.Group(),cop=!!o.cop,ty=o.type||'norm',sk=o.skin||pick(SKIN);
   let sh=o.shirt||pick(CIVC),pa=o.pants||pick(['#2a2030','#2b3550','#3a3a42','#4a4038','#1e2a3a','#5a4a3a','#2a3a2a']);
   const fem=ty==='hijab'||(Math.random()<.45&&!cop&&ty!=='biz'),hairC=ty==='old'?pick(['#d8d8d8','#b8b8b8','#f0f0f0']):pick(HAIR);
@@ -447,12 +453,12 @@ function humanCH(o){const g=new THREE.Group(),cop=!!o.cop,ty=o.type||'norm',sk=o
   const u=chMake(g,name,col);
   if(o.cap&&!cop){const cc=o.capCol||'#1d1226',cap=new THREE.Group();const m=MAT(cc);const a=new THREE.Mesh(new THREE.SphereGeometry(.42,12,8,0,Math.PI*2,0,Math.PI*.5),m);const b=new THREE.Mesh(new THREE.BoxGeometry(.5,.04,.36),m);b.position.set(0,.02,.38);cap.add(a,b);chHat(u,cap,.62)}
   if(o.gun)u.gun=chGun(u);
-  g.scale.setScalar((o.s||1.45)*(ty==='kid'?.72:ty==='old'?.95:1));scene.add(g);return g}
+  g.scale.setScalar((o.s?o.s*HUMS/1.45:HUMS)*(ty==='kid'?.72:ty==='old'?.95:1));scene.add(g);return g}
 function heroCH(){const CL=(S.ow&&S.ow.cloth)||{},g=new THREE.Group(),hood=CL.hood||'#1e1d28',neon=CL.neon||'#8ee05a';
   const u=chMake(g,'Casual2_Male',{Skin:'#c8906a',Shirt:hood,Pants:CL.pants||'#2b3550',Belt:neon,Hair:'#1a1210'});
   const cap=new THREE.Group(),bm=MAT('#111116'),nm=new THREE.MeshBasicMaterial({color:neon});const a=new THREE.Mesh(new THREE.SphereGeometry(.44,14,8,0,Math.PI*2,0,Math.PI*.5),bm);const b=new THREE.Mesh(new THREE.BoxGeometry(.52,.05,.38),nm);b.position.set(0,.02,-.4);cap.add(a,b);chHat(u,cap,.64);
   const ch=new THREE.Mesh(new THREE.TorusGeometry(.2,.03,6,18,Math.PI),new THREE.MeshLambertMaterial({color:'#ffcf3f',emissive:'#6a4a00'}));ch.rotation.z=Math.PI;const tor=u.bones.Torso;if(tor){const k=new THREE.Vector3();tor.getWorldScale(k);ch.scale.divide(k);ch.position.set(0,.33/k.y,.17/k.z);tor.add(ch)}
-  u.gun=chGun(u);g.scale.setScalar(1.5);scene.add(g);return g}
+  u.gun=chGun(u);g.scale.setScalar(HUMS*1.03);scene.add(g);return g}
 
 function human(o){if(CHR.ok)return humanCH(o);
   const g=new THREE.Group(),cop=!!o.cop,ty=o.type||'norm',sk=o.skin;
@@ -1076,8 +1082,10 @@ function update(dt,t){
   else{
     const m=Math.min(1,Math.hypot(inp.x,inp.y));P.mv=m>.1;
     const run=sprint&&P.st>0&&P.mv;P.run=run;P.st=Math.max(0,Math.min(100,P.st+(run?-17/(1+.12*S.up.stam):20)*dt));
-    const sp=(run?10:4.8)*m*(high?high.e.sp:1)*(1+.05*S.up.walk)*chSp()*dt,ox=P.x,oz=P.z;
-    if(P.mv){const fx=Math.cos(camYaw),fz=Math.sin(camYaw),mx=fx*(-inp.y)-fz*inp.x,mz=fz*(-inp.y)+fx*inp.x;P.a=Math.atan2(mz,mx);const nx=P.x+mx/m*sp,nz=P.z+mz/m*sp;const stk=carAt(P.x,P.z)&&!blocked(P.x,P.z,.45);if(stk||!blocked(nx,P.z,.45)&&!carAt(nx,P.z))P.x=nx;if(stk||!blocked(P.x,nz,.45)&&!carAt(P.x,nz))P.z=nz}
+    const tsp=P.mv?(run?8:m<.6?1.9:4.4*m)*(high?high.e.sp:1)*(1+.05*S.up.walk)*chSp():0,ox=P.x,oz=P.z;
+    P.vs=(P.vs||0)+(tsp-(P.vs||0))*Math.min(1,dt*(tsp>(P.vs||0)?7:12));if(P.vs<.05&&!P.mv)P.vs=0;const sp=P.vs*dt;
+    if(P.mv){const fx=Math.cos(camYaw),fz=Math.sin(camYaw),mx=fx*(-inp.y)-fz*inp.x,mz=fz*(-inp.y)+fx*inp.x;P.md=Math.atan2(mz,mx)}
+    if(sp>0&&P.md!==undefined){const da=((P.md-P.a)%6.2832+9.4248)%6.2832-3.1416;P.a+=da*Math.min(1,dt*(P.vs>5?9:14));const mx=Math.cos(P.md),mz=Math.sin(P.md),m=1;const nx=P.x+mx/m*sp,nz=P.z+mz/m*sp;const stk=carAt(P.x,P.z)&&!blocked(P.x,P.z,.45);if(stk||!blocked(nx,P.z,.45)&&!carAt(nx,P.z))P.x=nx;if(stk||!blocked(P.x,nz,.45)&&!carAt(P.x,nz))P.z=nz}
     for(const [k,o] of [['keb',keb],['gar',gar],['shop',shop],...Object.entries(ROOMPOS)]){if(!o)continue;const d=Math.hypot(o.x-P.x,o.z-P.z);if(d<2.1&&P.mv&&P.reArm!==false){enterRoom(k);break}}{let mn=1e9;for(const o of [keb,gar,shop,...Object.values(ROOMPOS)])if(o)mn=Math.min(mn,Math.hypot(o.x-P.x,o.z-P.z));if(mn>3.8)P.reArm=true}
     const dd=Math.hypot(P.x-ox,P.z-oz);ST('walk',dd);if(S.tut===0){tutN+=dd;if(tutN>12)tutNext(0)}
   }
@@ -1565,12 +1573,12 @@ function camUpdate(dt,t){
   const car=P.car,head=car?(car.speed>3&&car.va!==undefined?car.va+(((car.a-car.va)%6.2832+9.4248)%6.2832-3.1416)*.35:car.a):P.a;let d=((head-camYaw)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI;
   let rate=car?(Math.abs(car.speed)>1?2.6:.6):(P.mv?3.2:.35);
   camYaw+=d*Math.min(1,rate*dt*owCamFollow(dt));
-  const want=car?16:P.in?6.2:13,h=(car?7.6:P.in?6.4:7)+owCamPitch(),fx=Math.cos(camYaw),fz=Math.sin(camYaw);
-  const bt=camBlock(P.x,P.z,P.x-fx*want,P.z-fz*want,h),D=Math.max(car?8:6.5,want*bt-.4);
+  const want=car?16:P.in?6.2:9.2,h=(car?7.6:P.in?6.4:4.6)+owCamPitch(),fx=Math.cos(camYaw),fz=Math.sin(camYaw);
+  const bt=camBlock(P.x,P.z,P.x-fx*want,P.z-fz*want,h),D=Math.max(car?8:P.in?6.5:4.4,want*bt-.4);
   camD+=(D-camD)*Math.min(1,dt*(D<camD?16:2.2));
   const k=camD/want,y=h+(1-k)*2.5+camG;camH+=(y-camH)*Math.min(1,dt*8);
   cam.position.set(P.x-fx*camD,camH,P.z-fz*camD);
-  const lk=car?6:P.in?2.6:4.5;cam.lookAt(P.x+fx*lk,(car?1.4:P.in?.9:1.7)+camG,P.z+fz*lk);
+  const lk=car?6:P.in?2.6:3.2;cam.lookAt(P.x+fx*lk,(car?1.4:P.in?.9:1.3)+camG,P.z+fz*lk);
   if(WTEX){WTEX.offset.x=t*.012;WTEX.offset.y=t*.007}
   if(sky)sky.position.copy(cam.position);CUT.uP.value.set(P.x,1.6,P.z);CUT.uC.value.copy(cam.position);
 }
@@ -2360,13 +2368,13 @@ function chunkCull(dt){CHT-=dt;if(CHT>0)return;CHT=.15;cam.updateMatrixWorld();F
 // ---------- rijden op brommer en fiets: zitten, handen aan het stuur, trappen, meeleunen in bochten
 const RIDE={a:0,lean:0,ph:0};
 function rideTick(dt,t){const g=P.g,u=g.userData,c=P.car;
-  if(!(c&&vkOf(c).two)){if(RIDE.on){RIDE.on=0;g.rotation.x=g.rotation.z=0;g.rotation.order='XYZ';RIDE.lean=0;rideReset()}return}
+  if(!(c&&vkOf(c).two)){if(u.ride)u.ride=0;if(RIDE.on){RIDE.on=0;g.rotation.x=g.rotation.z=0;g.rotation.order='XYZ';RIDE.lean=0;rideReset()}return}
   if(!RIDE.on){RIDE.on=1;RIDE.a=c.a}
   let da=((c.a-RIDE.a)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI;RIDE.a=c.a;const sp=Math.abs(c.speed||0),rate=dt>0?da/dt:0;
   const want=Math.max(-.38,Math.min(.38,rate*sp*.045));RIDE.lean+=(want-RIDE.lean)*Math.min(1,dt*6);
   const fiets=c.kind==='fiets',seat=.98,back=fiets?-.62:-.3,ry=c.g.rotation.y;
-  const hip=(u.lL?u.lL.position.y:.9)*g.scale.y;
-  g.visible=true;g.position.set(c.g.position.x+Math.sin(ry)*back,fiets?c.g.position.y-.1:c.g.position.y+seat-hip+.06,c.g.position.z+Math.cos(ry)*back);
+  u.ride=u.mx?1:0;const hip=u.mx?.57*g.scale.y:(u.lL?u.lL.position.y:.9)*g.scale.y;
+  g.visible=true;g.position.set(c.g.position.x+Math.sin(ry)*back,u.mx?c.g.position.y+(fiets?.86:seat)-hip+.04:fiets?c.g.position.y-.1:c.g.position.y+seat-hip+.06,c.g.position.z+Math.cos(ry)*back);
   g.rotation.order='YXZ';g.rotation.set(fiets?.32:.05,ry,RIDE.lean);c.g.rotation.z=RIDE.lean*.85;
   if(u.lL&&u.lR){if(fiets){RIDE.ph+=dt*sp*1.6;const k=Math.sin(RIDE.ph)*.55;u.lL.rotation.x=-1.25+k;u.lR.rotation.x=-1.25-k}else{u.lL.rotation.x=-1.35;u.lR.rotation.x=-1.35}
     u.lL.rotation.z=-.12;u.lR.rotation.z=.12}
@@ -3043,7 +3051,7 @@ function bassApp(b,back){BM.app=1;$('owPhT').textContent='BASSMENT';if(!BM.list.
 $('owRadio').addEventListener('click',()=>{BM.hold=false});
 {const b=$('owRadio');if(b)b.textContent='📻 BASSMENT'}
 // ---------- nieuwe versie online? Dan één keer vanzelf herladen (gsm's houden oude bestanden lang bij)
-const OWVER='1355df2e4b';
+const OWVER='d76f6486a0';
 function owVerCheck(){fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=v.trim();if(!v||v===OWVER||OWVER.length!==10)return;const k='owReload'+v;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1);
   if(typeof S!=='undefined'&&ready&&!MS.id&&!WANT.on)try{save()}catch(e){}location.reload()}).catch(()=>{})}
 owVerCheck();addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(TITLE.on||busy))owVerCheck()});

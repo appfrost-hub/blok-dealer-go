@@ -126,13 +126,13 @@ function chunkCull(dt){CHT-=dt;if(CHT>0)return;CHT=.15;cam.updateMatrixWorld();F
 // ---------- rijden op brommer en fiets: zitten, handen aan het stuur, trappen, meeleunen in bochten
 const RIDE={a:0,lean:0,ph:0};
 function rideTick(dt,t){const g=P.g,u=g.userData,c=P.car;
-  if(!(c&&vkOf(c).two)){if(RIDE.on){RIDE.on=0;g.rotation.x=g.rotation.z=0;g.rotation.order='XYZ';RIDE.lean=0;rideReset()}return}
+  if(!(c&&vkOf(c).two)){if(u.ride)u.ride=0;if(RIDE.on){RIDE.on=0;g.rotation.x=g.rotation.z=0;g.rotation.order='XYZ';RIDE.lean=0;rideReset()}return}
   if(!RIDE.on){RIDE.on=1;RIDE.a=c.a}
   let da=((c.a-RIDE.a)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI;RIDE.a=c.a;const sp=Math.abs(c.speed||0),rate=dt>0?da/dt:0;
   const want=Math.max(-.38,Math.min(.38,rate*sp*.045));RIDE.lean+=(want-RIDE.lean)*Math.min(1,dt*6);
   const fiets=c.kind==='fiets',seat=.98,back=fiets?-.62:-.3,ry=c.g.rotation.y;
-  const hip=(u.lL?u.lL.position.y:.9)*g.scale.y;
-  g.visible=true;g.position.set(c.g.position.x+Math.sin(ry)*back,fiets?c.g.position.y-.1:c.g.position.y+seat-hip+.06,c.g.position.z+Math.cos(ry)*back);
+  u.ride=u.mx?1:0;const hip=u.mx?.57*g.scale.y:(u.lL?u.lL.position.y:.9)*g.scale.y;
+  g.visible=true;g.position.set(c.g.position.x+Math.sin(ry)*back,u.mx?c.g.position.y+(fiets?.86:seat)-hip+.04:fiets?c.g.position.y-.1:c.g.position.y+seat-hip+.06,c.g.position.z+Math.cos(ry)*back);
   g.rotation.order='YXZ';g.rotation.set(fiets?.32:.05,ry,RIDE.lean);c.g.rotation.z=RIDE.lean*.85;
   if(u.lL&&u.lR){if(fiets){RIDE.ph+=dt*sp*1.6;const k=Math.sin(RIDE.ph)*.55;u.lL.rotation.x=-1.25+k;u.lR.rotation.x=-1.25-k}else{u.lL.rotation.x=-1.35;u.lR.rotation.x=-1.35}
     u.lL.rotation.z=-.12;u.lR.rotation.z=.12}
