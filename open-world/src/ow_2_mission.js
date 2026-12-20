@@ -6,19 +6,19 @@ const vkOf=c=>VK[c.kind]||(c.police?VK.police:VK.car);
 function brommerMesh(col='#e8c22a'){const g=new THREE.Group(),b=MAT(col),d=MAT('#18161c'),ch=MAT('#c0c4cc');const B=(w,h,l,m,x,y,z,rx=0)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,l),m);o.position.set(x,y,z);o.rotation.x=rx;g.add(o);return o};
   const wg=new THREE.CylinderGeometry(.3,.3,.14,14).rotateZ(Math.PI/2);for(const z of [.62,-.6]){const w=new THREE.Mesh(wg,d);w.position.set(0,.3,z);g.add(w)}
   B(.42,.3,1.1,b,0,.5,-.1);B(.36,.18,.62,MAT('#2a2030'),0,.74,-.25);B(.4,.5,.22,b,0,.62,.5,-.25);B(.08,.6,.08,ch,0,.95,.6,-.3);B(.7,.06,.06,ch,0,1.24,.66);const hl=new THREE.Mesh(new THREE.SphereGeometry(.1,8,6),new THREE.MeshBasicMaterial({color:'#fff4c8'}));hl.position.set(0,1.02,.74);g.add(hl);
-  B(.3,.25,.3,MAT('#141016'),0,.82,-.72);g.scale.setScalar(1.25);scene.add(g);return g}
+  B(.3,.25,.3,MAT('#141016'),0,.82,-.72);mergeParts(g,null,'bro'+col);g.scale.setScalar(1.25);scene.add(g);return g}
 function fietsMesh(){const g=bikeMesh();g.scale.multiplyScalar(1);return g}
 function vanMesh(col='#e8e4dc',txt){const g=new THREE.Group(),b=MAT(col),d=MAT('#18161c'),gl=new THREE.MeshLambertMaterial({color:'#5a7088',emissive:'#101820'});const B=(w,h,l,m,x,y,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,l),m);o.position.set(x,y,z);g.add(o);return o};
   B(1.95,1.9,3.2,b,0,1.35,-.75);B(1.9,1.15,1.35,b,0,.95,1.55);B(1.8,.55,.08,gl,0,1.35,2.2);B(1.92,.5,1.2,gl,0,1.42,1.5);B(1.96,.2,4.6,d,0,.4,0);
   const wg=new THREE.CylinderGeometry(.38,.38,.28,14).rotateZ(Math.PI/2);for(const [x,z] of [[.9,1.5],[-.9,1.5],[.9,-1.5],[-.9,-1.5]]){const w=new THREE.Mesh(wg,d);w.position.set(x,.38,z);g.add(w)}
   for(const x of [-.65,.65]){B(.36,.14,.06,new THREE.MeshBasicMaterial({color:'#fff4c8'}),x,.8,2.24);B(.3,.14,.06,new THREE.MeshBasicMaterial({color:'#ff3040'}),x,.8,-2.36)}
   if(txt){const t=new THREE.Mesh(new THREE.PlaneGeometry(2.8,1),new THREE.MeshBasicMaterial({map:signTex([txt],'#ffffff','#2a3a7a',512,180)}));for(const s of [-1,1]){const m=t.clone();m.position.set(s*.99,1.5,-.75);m.rotation.y=s*Math.PI/2;g.add(m)}}
-  g.scale.setScalar(1.22);scene.add(g);return g}
+  mergeParts(g,null,txt?null:'van'+col);g.scale.setScalar(1.22);scene.add(g);return g}
 function tractorMesh(col='#2f8a3a'){const g=new THREE.Group(),b=MAT(col),d=MAT('#18161c'),y=MAT('#e8c22a');const B=(w,h,l,m,x,y2,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,l),m);o.position.set(x,y2,z);g.add(o);return o};
   B(1.1,.9,2.2,b,0,1.1,.5);B(1.4,1.4,1.3,new THREE.MeshLambertMaterial({color:'#9ab8c8',transparent:true,opacity:.55}),0,2.1,-.7);B(1.5,.1,1.4,b,0,2.85,-.7);B(.12,.7,.12,d,.35,2.0,1.25);
   const big=new THREE.CylinderGeometry(.85,.85,.5,16).rotateZ(Math.PI/2),sm=new THREE.CylinderGeometry(.45,.45,.32,14).rotateZ(Math.PI/2);
   for(const s of [-1,1]){const w=new THREE.Mesh(big,d);w.position.set(s*.95,.85,-.8);g.add(w);const h=new THREE.Mesh(new THREE.CylinderGeometry(.4,.4,.52,10).rotateZ(Math.PI/2),y);h.position.copy(w.position);g.add(h);const f=new THREE.Mesh(sm,d);f.position.set(s*.75,.45,1.3);g.add(f)}
-  g.scale.setScalar(1.15);scene.add(g);return g}
+  mergeParts(g,null,'tr'+col);g.scale.setScalar(1.15);scene.add(g);return g}
 function digMesh(){const g=tractorMesh('#e8a020');const arm=new THREE.Mesh(new THREE.BoxGeometry(.3,.3,3.2),MAT('#e8a020'));arm.position.set(0,2.4,2.2);arm.rotation.x=-.5;g.add(arm);const sc=new THREE.Mesh(new THREE.BoxGeometry(1.2,.8,.8),MAT('#5a5a60'));sc.position.set(0,1.5,3.6);g.add(sc);g.userData.arm=arm;g.scale.setScalar(1.5);return g}
 function spawnVeh(kind,p,a=0,opt={}){const q=L(p);const mk={car:()=>carMesh(opt.col||pick(CARC)),police:()=>carMesh('#fff',true),brommer:()=>brommerMesh(opt.col),fiets:fietsMesh,van:()=>vanMesh(opt.col,opt.txt),tractor:()=>tractorMesh(opt.col),sport:()=>carMesh(opt.col||'#d81b60'),dig:digMesh}[kind]||(()=>carMesh(pick(CARC)));
   const c={x:q.x,z:q.z,rx:q.x,rz:q.z,a,w:null,speed:0,driver:false,ph:0,kind:kind==='dig'?'tractor':kind,state:'parked',park:1e9,g:mk(),...opt};if(kind==='police'){c.police=1}cars.push(c);return c}

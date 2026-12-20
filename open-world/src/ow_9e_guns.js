@@ -69,7 +69,7 @@ function muzzleOf(g,out){const u=g&&g.userData;const m=u&&u.gunM&&u.gunM.userDat
   out.set(g?g.position.x:P.x,(g?g.position.y:0)+1.15,g?g.position.z:P.z);return false}
 
 // ---------- schade aan auto's
-function carOf(x,z,r=.2){for(const c of cars){if(c===P.car)continue;const cx=c.rx??c.x,cz=c.rz??c.z;if(Math.abs(cx-x)>4||Math.abs(cz-z)>4)continue;if(boxIn({x:cx,z:cz,a:c.a,kind:c.kind},x,z,r))return c}return null}
+function carOf(x,z,r=.2){for(const c of cars){if(c===P.car)continue;const cx=c.rx??c.x,cz=c.rz??c.z;if(Math.abs(cx-x)>4||Math.abs(cz-z)>4)continue;if(boxIn(c,x,z,r))return c}return null}
 let CARHOLE=null;
 function carMark(c,wx,wy,wz,fx,fz,size,dark){// gat of deuk aan de auto vastmaken (beweegt mee)
   if(!c.g)return;c.marks=c.marks||[];if(c.marks.length>=10){const o=c.marks.shift();c.g.remove(o)}decInit();

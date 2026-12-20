@@ -11,7 +11,7 @@ const MOB=(matchMedia&&matchMedia('(pointer:coarse)').matches)||/Android|iPhone|
 const DYN={pr:1,max:1,min:.55,acc:0,n:0,fast:0,t0:performance.now()};
 // beeldkwaliteit: 'auto' past de resolutie vanzelf aan zodat het spel vlot blijft (vooral op gsm)
 function owQuality(){const q=OWS.q,dpr=devicePixelRatio||1;DYN.max=q==='low'?Math.min(dpr,.75):q==='high'?Math.min(dpr,2):q==='mid'?Math.min(dpr,1.25):Math.min(dpr,MOB?1.1:1.5);DYN.min=q==='high'?DYN.max:Math.min(DYN.max,MOB?.5:.65);DYN.pr=DYN.max;R.setPixelRatio(DYN.pr);size();
-  OWT.fogFar=((q==='low'||(q==='auto'&&MOB))?150:q==='high'?240:195)*(OWS.vd||1.5);if(RAIN){scene.remove(RAIN);RAIN=null}owShadows()}
+  OWT.fogFar=((q==='low'||(q==='auto'&&MOB))?125:q==='high'?240:195)*(OWS.vd||1.5);if(RAIN){scene.remove(RAIN);RAIN=null}owShadows()}
 // echte schaduwen: op pc standaard, op gsm alleen bij 'Hoog'
 let SHAD=null;
 function owShadows(){const q=OWS.q,on=q==='high'||(!MOB&&q!=='low');if(SHAD===on)return;SHAD=on;
@@ -127,8 +127,9 @@ function owSky(dt){
 const LOC={},ROOMPOS={},ROOMBUILD={},ROOMOPEN={};
 function freeNear(x,z,r0=0){for(let r=r0;r<40;r+=1.2)for(let k=0;k<12;k++){const a=k/12*6.283+r,px=x+Math.cos(a)*r,pz=z+Math.sin(a)*r;if(inW(px,pz,3)&&!blocked(px,pz,.7)&&!wet(px,pz,.5))return{x:px,z:pz}}return{x,z}}
 function centroidOf(list,name){const e=list.find(b=>b.n===name);if(!e)return null;const p=e.q||e.p.map(v=>v/10);if(!p.length)return null;let x=0,z=0;for(let i=0;i<p.length;i+=2){x+=p[i];z+=p[i+1]}return{x:x/(p.length/2),z:z/(p.length/2)}}
-function streetPt(name,near){let best=null,bd=1e9;for(const s of named){if(s.n!==name)continue;const x=(s.x1+s.x2)/2,z=(s.z1+s.z2)/2,d=near?Math.hypot(x-near.x,z-near.z):-s.len;if(d<bd){bd=d;best={x,z,s}}}if(!best)return null;const s=best.s,o=SWE(s.w)-.7,nx=-(s.z2-s.z1)/s.len,nz=(s.x2-s.x1)/s.len;return freeNear(best.x+nx*o,best.z+nz*o)}
-function owLocs(){
+function streetPt(name,near){let best=null,bd=1e9;for(const s of named){if(s.n!==name||(LOCONLY&&s.o))continue;const x=(s.x1+s.x2)/2,z=(s.z1+s.z2)/2,d=near?Math.hypot(x-near.x,z-near.z):-s.len;if(d<bd){bd=d;best={x,z,s}}}if(!best)return null;const s=best.s,o=SWE(s.w)-.7,nx=-(s.z2-s.z1)/s.len,nz=(s.x2-s.x1)/s.len;return freeNear(best.x+nx*o,best.z+nz*o)}
+function owLocs(){LOCONLY=true;try{owLocs2()}finally{LOCONLY=false}}
+function owLocs2(){
   const mk={x:M.markt[0]/10,z:M.markt[1]/10};LOC.markt=freeNear(mk.x,mk.z);
   const ch=(n,fb)=>{const c=centroidOf(M.church,n)||centroidOf(M.bld,n);return c?freeNear(c.x,c.z,4):fb};
   LOC.kerk=ch('Sint-Dimpnakerk',LOC.markt);LOC.amands=ch('Sint-Amandskerk',LOC.markt);LOC.station=ch('Station Geel',LOC.markt);LOC.stadhuis=ch('Stadhuis Geel',LOC.markt);LOC.werft=ch('CC De Werft',LOC.markt);

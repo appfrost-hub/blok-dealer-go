@@ -101,7 +101,7 @@ function owWorldSync(){for(const k in GRAFF){scene.remove(GRAFF[k]);delete GRAFF
 
 // ---------- snelheid: grote groepen (bomen, lampen...) opdelen in vakken van 160 m en alleen tekenen wat in beeld en binnen de mist is
 const CHUNKS=[];
-function owChunkify(){const CS=160,list=[];scene.traverse(o=>{if(o.isInstancedMesh&&o.count>=150&&o!==BLOB&&o!==coinMesh&&o!==COLLM)list.push(o)});
+function owChunkify(){const CS=240,list=[];scene.traverse(o=>{if(o.isInstancedMesh&&o.count>=150&&o!==BLOB&&o!==coinMesh&&o!==COLLM)list.push(o)});
   const m4=new THREE.Matrix4(),v=new THREE.Vector3(),c=new THREE.Color();
   for(const im of list){const cells=new Map();for(let i=0;i<im.count;i++){im.getMatrixAt(i,m4);v.setFromMatrixPosition(m4);const k=Math.floor(v.x/CS)+','+Math.floor(v.z/CS);if(!cells.has(k))cells.set(k,[]);cells.get(k).push(i)}
     const grp=new THREE.Group();grp.visible=im.visible;let geo=im.geometry;if(MOB&&geo.type==='IcosahedronGeometry'&&geo.parameters.detail>0)geo=new THREE.IcosahedronGeometry(geo.parameters.radius,0);
@@ -112,7 +112,7 @@ function owChunkify(){const CS=160,list=[];scene.traverse(o=>{if(o.isInstancedMe
     (im.parent||scene).add(grp);im.parent&&im.parent.remove(im);if(LAMPS.bulb===im)LAMPS.bulb=grp;if(LAMPS.pool===im)LAMPS.pool=grp}}
 
 // grote samengevoegde vormen (gebouwen, stoepen, straten) ook opdelen in vakken
-function owSplitMeshes(){const CS=160,list=[];for(const o of scene.children)if(o.isMesh&&!o.isInstancedMesh&&o.geometry&&o.geometry.attributes.position&&o.geometry.attributes.position.count>9000){o.geometry.computeBoundingBox();const b=o.geometry.boundingBox;if(b.max.x-b.min.x>2*CS||b.max.z-b.min.z>2*CS)list.push(o)}
+function owSplitMeshes(){const CS=320,list=[];for(const o of scene.children)if(o.isMesh&&!o.isInstancedMesh&&o.geometry&&o.geometry.attributes.position&&o.geometry.attributes.position.count>9000){o.geometry.computeBoundingBox();const b=o.geometry.boundingBox;if(b.max.x-b.min.x>2*CS||b.max.z-b.min.z>2*CS)list.push(o)}
   for(const o of list){const g=o.geometry.index?o.geometry.toNonIndexed():o.geometry,pos=g.attributes.position,n=pos.count/3,names=Object.keys(g.attributes),cells=new Map();o.updateMatrixWorld();
     for(let t=0;t<n;t++){const i=t*3,cx=(pos.getX(i)+pos.getX(i+1)+pos.getX(i+2))/3,cz=(pos.getZ(i)+pos.getZ(i+1)+pos.getZ(i+2))/3,k=Math.floor(cx/CS)+','+Math.floor(cz/CS);let c=cells.get(k);if(!c)cells.set(k,c=[]);c.push(t)}
     if(cells.size<3)continue;const grp=new THREE.Group();grp.position.copy(o.position);grp.rotation.copy(o.rotation);grp.scale.copy(o.scale);grp.visible=o.visible;grp.renderOrder=o.renderOrder;
