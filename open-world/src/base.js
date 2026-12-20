@@ -1104,16 +1104,21 @@ function bigClose(){$('bigmap').classList.remove('on');resume()}
 function bigBase(){const cv=$('bigCv'),dpr=Math.min(2,devicePixelRatio||1);cv.width=Math.max(50,Math.round(cv.offsetWidth*dpr));cv.height=Math.max(50,Math.round(cv.offsetHeight*dpr));
   const W=cv.width,H=cv.height,s0=Math.min(W,H)/(HALF*2)*.96;
   BIG={W,H,s0,dpr,z:BIG?BIG.z:2.2,vx:P.x,vz:P.z,img:BIG&&BIG.img,si:BIG?BIG.si:0,ix:BIG&&BIG.ix,iz:BIG&&BIG.iz};
+  BIG.zmin=Math.min(1,Math.min(W/(BB[2]-BB[0]),H/(BB[3]-BB[1]))*.96/s0);
   if(BIG.dpr!==BIG.pd||BIG.s0!==BIG.ps)BIG.si=0;bigImg()}
 const BIGMAX=8;let bigImgT=0;
-function bigImg(){const s=Math.min(BIG.s0*BIG.z,4000/Math.max(BB[2]-BB[0]+60,BB[3]-BB[1]+60)),dpr=BIG.dpr;if(BIG.img&&Math.abs(BIG.si-s)<1e-9)return;
-  const IW=Math.ceil((BB[2]-BB[0]+60)*s),IH=Math.ceil((BB[3]-BB[1]+60)*s),ix=(30-BB[0])*s,iz=(30-BB[1])*s;
+// kaartbeeld: bij inzoomen alleen een venster rond het zichtveld (scherp), uitgezoomd de hele kaart
+function bigWin(){const sd=BIG.s0*BIG.z,hw=BIG.W/sd,hh=BIG.H/sd;return [BIG.vx-hw/2,BIG.vz-hh/2,BIG.vx+hw/2,BIG.vz+hh/2]}
+function bigImg(){const sd=BIG.s0*BIG.z,dpr=BIG.dpr,MX=MOB?3000:4000;let X0=BB[0]-30,Z0=BB[1]-30,X1=BB[2]+30,Z1=BB[3]+30;
+  if(Math.max(X1-X0,Z1-Z0)*sd>MX){const v=bigWin(),w=Math.min(MX/sd,(v[2]-v[0])*3,X1-X0),h=Math.min(MX/sd,(v[3]-v[1])*3,Z1-Z0);X0=Math.max(X0,Math.min(X1-w,BIG.vx-w/2));Z0=Math.max(Z0,Math.min(Z1-h,BIG.vz-h/2));X1=X0+w;Z1=Z0+h}
+  const s=Math.min(sd,MX/Math.max(X1-X0,Z1-Z0));if(BIG.img&&Math.abs(BIG.si-s)<1e-9&&BIG.win&&BIG.win[0]===X0&&BIG.win[1]===Z0)return;BIG.win=[X0,Z0,X1,Z1];
+  const IW=Math.ceil((X1-X0)*s),IH=Math.ceil((Z1-Z0)*s),ix=-X0*s,iz=-Z0*s;const IN=(p)=>{const x=p[0]/10,z=p[1]/10;return x>X0-400&&x<X1+400&&z>Z0-400&&z<Z1+400};
   BIG.img=document.createElement('canvas');BIG.img.width=IW;BIG.img.height=IH;BIG.si=s;BIG.ix=ix;BIG.iz=iz;const ox=ix,oz=iz;
   const c=BIG.img.getContext('2d'),T=(x,z)=>[ox+x/10*s,oz+z/10*s];BIG.ps=BIG.s0;BIG.pd=dpr;c.fillStyle='#17121f';c.fillRect(0,0,IW,IH);
   const poly=(p,fill)=>{c.beginPath();for(let i=0;i<p.length;i+=2){const [u,v]=T(p[i],p[i+1]);i?c.lineTo(u,v):c.moveTo(u,v)}c.fillStyle=fill;c.fill()};
-  for(const g of M.green)poly(g,'#22402a');for(const w of M.water)if(w.c)poly(w.p,'#2b5a86');
+  for(const g of M.green)if(IN(g))poly(g,'#22402a');for(const w of M.water)if(w.c)poly(w.p,'#2b5a86');
   c.strokeStyle='#2b5a86';for(const w of M.water)if(!w.c){c.lineWidth=Math.max(1.5*dpr,(w.w||2)*s);c.beginPath();for(let i=0;i<w.p.length;i+=2){const [u,v]=T(w.p[i],w.p[i+1]);i?c.lineTo(u,v):c.moveTo(u,v)}c.stroke()}
-  for(const e of M.bld)poly(e.p,'#3a3046');for(const e of M.church)poly(e.p,'#5a4a3a');
+  for(const e of M.bld)if(IN(e.p))poly(e.p,'#3a3046');for(const e of M.church)poly(e.p,'#5a4a3a');
   c.lineCap='round';c.lineJoin='round';
   for(const r of M.roads){c.strokeStyle=r.br?'#ffcf3f':r.c?'#8e86a0':'#5a5268';c.lineWidth=(r.c?Math.max(2,r.w*.9*s/10*10):1.2)*(r.c?1:dpr);c.beginPath();for(let i=0;i<r.p.length;i+=2){const [u,v]=T(r.p[i],r.p[i+1]);i?c.lineTo(u,v):c.moveTo(u,v)}c.stroke()}
   // straatnamen: per naam het langste stuk
@@ -1124,9 +1129,10 @@ function bigImg(){const s=Math.min(BIG.s0*BIG.z,4000/Math.max(BB[2]-BB[0]+60,BB[
     c.save();c.translate(u,v);c.rotate(a);c.lineWidth=3*dpr;c.strokeStyle='rgba(23,18,31,.9)';c.strokeText(n,0,0);c.fillStyle='#e8e0f0';c.fillText(n,0,0);c.restore()}
   c.font=`${Math.round(46*dpr)}px Bungee,Impact,sans-serif`;c.lineWidth=6*dpr;c.strokeStyle='rgba(0,0,0,.6)';c.strokeText('GEEL',ox,oz);c.fillStyle='rgba(255,207,63,.85)';c.fillText('GEEL',ox,oz);
   if(BRG){const [u,v]=T(BRG.cx*10,BRG.cz*10);c.font=`${Math.round(13*dpr)}px Bungee,Impact,sans-serif`;c.lineWidth=4*dpr;c.strokeText('BRUG',u,v-16*dpr);c.fillStyle='#ffcf3f';c.fillText('BRUG',u,v-16*dpr)}}
-function bigClamp(){BIG.z=Math.max(1,Math.min(BIGMAX,BIG.z));BIG.vx=Math.max(BB[0],Math.min(BB[2],BIG.vx));BIG.vz=Math.max(BB[1],Math.min(BB[3],BIG.vz))}
+function bigClamp(){BIG.z=Math.max(BIG.zmin||1,Math.min(BIGMAX,BIG.z));BIG.vx=Math.max(BB[0],Math.min(BB[2],BIG.vx));BIG.vz=Math.max(BB[1],Math.min(BB[3],BIG.vz))}
 function bigZoom(f,cu,cv2){if(!BIG)return;const s=BIG.s0*BIG.z,wx=BIG.vx+(cu-BIG.W/2)/s,wz=BIG.vz+(cv2-BIG.H/2)/s;BIG.z*=f;bigClamp();const s2=BIG.s0*BIG.z;BIG.vx=wx-(cu-BIG.W/2)/s2;BIG.vz=wz-(cv2-BIG.H/2)/s2;bigClamp();bigDraw();clearTimeout(bigImgT);bigImgT=setTimeout(()=>{if(BIG){bigImg();bigDraw()}},180)}
 function bigDraw(){if(!BIG)return;const cv=$('bigCv'),c=cv.getContext('2d'),dpr=BIG.dpr,s=BIG.s0*BIG.z,W=BIG.W,H=BIG.H,T=(x,z)=>[W/2+(x-BIG.vx)*s,H/2+(z-BIG.vz)*s];c.fillStyle='#17121f';c.fillRect(0,0,W,H);
+  if(BIG.win){const v=bigWin(),w=BIG.win;if((v[0]<w[0]-1&&w[0]>BB[0]-29)||(v[1]<w[1]-1&&w[1]>BB[1]-29)||(v[2]>w[2]+1&&w[2]<BB[2]+29)||(v[3]>w[3]+1&&w[3]<BB[3]+29)){clearTimeout(bigImgT);bigImgT=setTimeout(()=>{if(BIG){bigImg();bigDraw()}},120)}}
   {const k=s/BIG.si,[u0,v0]=T(-BIG.ix/BIG.si,-BIG.iz/BIG.si);c.imageSmoothingEnabled=true;c.drawImage(BIG.img,u0,v0,BIG.img.width*k,BIG.img.height*k)}
   $('bmZ').textContent=BIG.z.toFixed(1)+'x';
   const dot=(x,z,col,r=4,lbl)=>{const [u,v]=T(x,z);c.beginPath();c.arc(u,v,r*dpr,0,7);c.fillStyle=col;c.fill();c.lineWidth=1.5*dpr;c.strokeStyle='#000';c.stroke();if(lbl){c.font=`700 ${Math.round(10*dpr)}px Rubik,sans-serif`;c.fillStyle='#fff';c.textAlign='left';c.fillText(lbl,u+7*dpr,v)}};

@@ -13,7 +13,7 @@ Alles in deze versie is eigen werk of heeft een vrije licentie. Er zit niets uit
 Alle personages, bedrijven en gebeurtenissen zijn verzonnen. De legende van de Zilveren Klok is verzonnen. Echte namen van winkels uit de kaartgegevens worden niet getoond in het spel.
 
 ## Kaart
-- Straten, gebouwen, water en groen van Geel: © OpenStreetMap-bijdragers, Open Database License (ODbL), https://www.openstreetmap.org/copyright. Omgezet met een eigen script naar `geel3d.json`.
+- Straten, gebouwen, water en groen van Geel: © OpenStreetMap-bijdragers, Open Database License (ODbL), https://www.openstreetmap.org/copyright. Omgezet met een eigen script naar `geel3d.json`. De rest van Geel (buiten het centrum) komt uit OSM-kaarttegels (api.openstreetmap.org, december 2026) en is toegevoegd met `open-world/tools/addgeel.py`.
 
 ## Muziek (gedeeld met het originele spel, map `audio/`)
 - Kevin MacLeod (incompetech.com): "Ibn Al-Noor", "Desert City", "Montego", "Maccary Bay", "Lewis and Dekalb", "Vicious". Licentie: Creative Commons Naamsvermelding 4.0 (https://creativecommons.org/licenses/by/4.0/).

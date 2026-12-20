@@ -3,9 +3,11 @@
 // ---------- botsingsraster van 1 m: kleine spleten tussen gebouwen dicht, ingesloten hoekjes geblokkeerd
 let RAS=null;
 function owRaster(){
-  const x0=Math.floor(BB[0])-20,z0=Math.floor(BB[1])-20,W=Math.ceil(BB[2]-x0)+20,H=Math.ceil(BB[3]-z0)+20,A=new Uint8Array(W*H);
+  // alleen het oude centrum (dichte bebouwing); de rest van Geel heeft genoeg ruimte tussen de huizen
+  let RB=BB;if(GEELR){RB=[1e9,1e9,-1e9,-1e9];const sn=new Set();for(const list of grid.values())for(const p of list){if(sn.has(p))continue;sn.add(p);const b=p.bb;if(!inW((b[0]+b[2])/2,(b[1]+b[3])/2,0,1))continue;RB=[Math.min(RB[0],b[0]),Math.min(RB[1],b[1]),Math.max(RB[2],b[2]),Math.max(RB[3],b[3])]}if(RB[0]>RB[2])RB=BB}
+  const x0=Math.floor(RB[0])-20,z0=Math.floor(RB[1])-20,W=Math.ceil(RB[2]-x0)+20,H=Math.ceil(RB[3]-z0)+20,A=new Uint8Array(W*H);
   const seen=new Set();
-  for(const list of grid.values())for(const p of list){if(seen.has(p))continue;seen.add(p);const b=p.bb;
+  for(const list of grid.values())for(const p of list){if(seen.has(p))continue;seen.add(p);const b=p.bb;if(b[2]<x0||b[3]<z0||b[0]>x0+W||b[1]>z0+H)continue;
     for(let z=Math.max(0,Math.floor(b[1]-z0));z<=Math.min(H-1,Math.ceil(b[3]-z0));z++)for(let x=Math.max(0,Math.floor(b[0]-x0));x<=Math.min(W-1,Math.ceil(b[2]-x0));x++){if(A[z*W+x])continue;if(inPoly(x0+x+.5,z0+z+.5,p))A[z*W+x]=1}}
   // sluiten: uitzetten en weer krimpen (3x3), vult spleten tot ongeveer 2 m
   const D=new Uint8Array(W*H);

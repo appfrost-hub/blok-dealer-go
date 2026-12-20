@@ -1104,16 +1104,21 @@ function bigClose(){$('bigmap').classList.remove('on');resume()}
 function bigBase(){const cv=$('bigCv'),dpr=Math.min(2,devicePixelRatio||1);cv.width=Math.max(50,Math.round(cv.offsetWidth*dpr));cv.height=Math.max(50,Math.round(cv.offsetHeight*dpr));
   const W=cv.width,H=cv.height,s0=Math.min(W,H)/(HALF*2)*.96;
   BIG={W,H,s0,dpr,z:BIG?BIG.z:2.2,vx:P.x,vz:P.z,img:BIG&&BIG.img,si:BIG?BIG.si:0,ix:BIG&&BIG.ix,iz:BIG&&BIG.iz};
+  BIG.zmin=Math.min(1,Math.min(W/(BB[2]-BB[0]),H/(BB[3]-BB[1]))*.96/s0);
   if(BIG.dpr!==BIG.pd||BIG.s0!==BIG.ps)BIG.si=0;bigImg()}
 const BIGMAX=8;let bigImgT=0;
-function bigImg(){const s=Math.min(BIG.s0*BIG.z,4000/Math.max(BB[2]-BB[0]+60,BB[3]-BB[1]+60)),dpr=BIG.dpr;if(BIG.img&&Math.abs(BIG.si-s)<1e-9)return;
-  const IW=Math.ceil((BB[2]-BB[0]+60)*s),IH=Math.ceil((BB[3]-BB[1]+60)*s),ix=(30-BB[0])*s,iz=(30-BB[1])*s;
+// kaartbeeld: bij inzoomen alleen een venster rond het zichtveld (scherp), uitgezoomd de hele kaart
+function bigWin(){const sd=BIG.s0*BIG.z,hw=BIG.W/sd,hh=BIG.H/sd;return [BIG.vx-hw/2,BIG.vz-hh/2,BIG.vx+hw/2,BIG.vz+hh/2]}
+function bigImg(){const sd=BIG.s0*BIG.z,dpr=BIG.dpr,MX=MOB?3000:4000;let X0=BB[0]-30,Z0=BB[1]-30,X1=BB[2]+30,Z1=BB[3]+30;
+  if(Math.max(X1-X0,Z1-Z0)*sd>MX){const v=bigWin(),w=Math.min(MX/sd,(v[2]-v[0])*3,X1-X0),h=Math.min(MX/sd,(v[3]-v[1])*3,Z1-Z0);X0=Math.max(X0,Math.min(X1-w,BIG.vx-w/2));Z0=Math.max(Z0,Math.min(Z1-h,BIG.vz-h/2));X1=X0+w;Z1=Z0+h}
+  const s=Math.min(sd,MX/Math.max(X1-X0,Z1-Z0));if(BIG.img&&Math.abs(BIG.si-s)<1e-9&&BIG.win&&BIG.win[0]===X0&&BIG.win[1]===Z0)return;BIG.win=[X0,Z0,X1,Z1];
+  const IW=Math.ceil((X1-X0)*s),IH=Math.ceil((Z1-Z0)*s),ix=-X0*s,iz=-Z0*s;const IN=(p)=>{const x=p[0]/10,z=p[1]/10;return x>X0-400&&x<X1+400&&z>Z0-400&&z<Z1+400};
   BIG.img=document.createElement('canvas');BIG.img.width=IW;BIG.img.height=IH;BIG.si=s;BIG.ix=ix;BIG.iz=iz;const ox=ix,oz=iz;
   const c=BIG.img.getContext('2d'),T=(x,z)=>[ox+x/10*s,oz+z/10*s];BIG.ps=BIG.s0;BIG.pd=dpr;c.fillStyle='#17121f';c.fillRect(0,0,IW,IH);
   const poly=(p,fill)=>{c.beginPath();for(let i=0;i<p.length;i+=2){const [u,v]=T(p[i],p[i+1]);i?c.lineTo(u,v):c.moveTo(u,v)}c.fillStyle=fill;c.fill()};
-  for(const g of M.green)poly(g,'#22402a');for(const w of M.water)if(w.c)poly(w.p,'#2b5a86');
+  for(const g of M.green)if(IN(g))poly(g,'#22402a');for(const w of M.water)if(w.c)poly(w.p,'#2b5a86');
   c.strokeStyle='#2b5a86';for(const w of M.water)if(!w.c){c.lineWidth=Math.max(1.5*dpr,(w.w||2)*s);c.beginPath();for(let i=0;i<w.p.length;i+=2){const [u,v]=T(w.p[i],w.p[i+1]);i?c.lineTo(u,v):c.moveTo(u,v)}c.stroke()}
-  for(const e of M.bld)poly(e.p,'#3a3046');for(const e of M.church)poly(e.p,'#5a4a3a');
+  for(const e of M.bld)if(IN(e.p))poly(e.p,'#3a3046');for(const e of M.church)poly(e.p,'#5a4a3a');
   c.lineCap='round';c.lineJoin='round';
   for(const r of M.roads){c.strokeStyle=r.br?'#ffcf3f':r.c?'#8e86a0':'#5a5268';c.lineWidth=(r.c?Math.max(2,r.w*.9*s/10*10):1.2)*(r.c?1:dpr);c.beginPath();for(let i=0;i<r.p.length;i+=2){const [u,v]=T(r.p[i],r.p[i+1]);i?c.lineTo(u,v):c.moveTo(u,v)}c.stroke()}
   // straatnamen: per naam het langste stuk
@@ -1124,9 +1129,10 @@ function bigImg(){const s=Math.min(BIG.s0*BIG.z,4000/Math.max(BB[2]-BB[0]+60,BB[
     c.save();c.translate(u,v);c.rotate(a);c.lineWidth=3*dpr;c.strokeStyle='rgba(23,18,31,.9)';c.strokeText(n,0,0);c.fillStyle='#e8e0f0';c.fillText(n,0,0);c.restore()}
   c.font=`${Math.round(46*dpr)}px Bungee,Impact,sans-serif`;c.lineWidth=6*dpr;c.strokeStyle='rgba(0,0,0,.6)';c.strokeText('GEEL',ox,oz);c.fillStyle='rgba(255,207,63,.85)';c.fillText('GEEL',ox,oz);
   if(BRG){const [u,v]=T(BRG.cx*10,BRG.cz*10);c.font=`${Math.round(13*dpr)}px Bungee,Impact,sans-serif`;c.lineWidth=4*dpr;c.strokeText('BRUG',u,v-16*dpr);c.fillStyle='#ffcf3f';c.fillText('BRUG',u,v-16*dpr)}}
-function bigClamp(){BIG.z=Math.max(1,Math.min(BIGMAX,BIG.z));BIG.vx=Math.max(BB[0],Math.min(BB[2],BIG.vx));BIG.vz=Math.max(BB[1],Math.min(BB[3],BIG.vz))}
+function bigClamp(){BIG.z=Math.max(BIG.zmin||1,Math.min(BIGMAX,BIG.z));BIG.vx=Math.max(BB[0],Math.min(BB[2],BIG.vx));BIG.vz=Math.max(BB[1],Math.min(BB[3],BIG.vz))}
 function bigZoom(f,cu,cv2){if(!BIG)return;const s=BIG.s0*BIG.z,wx=BIG.vx+(cu-BIG.W/2)/s,wz=BIG.vz+(cv2-BIG.H/2)/s;BIG.z*=f;bigClamp();const s2=BIG.s0*BIG.z;BIG.vx=wx-(cu-BIG.W/2)/s2;BIG.vz=wz-(cv2-BIG.H/2)/s2;bigClamp();bigDraw();clearTimeout(bigImgT);bigImgT=setTimeout(()=>{if(BIG){bigImg();bigDraw()}},180)}
 function bigDraw(){if(!BIG)return;const cv=$('bigCv'),c=cv.getContext('2d'),dpr=BIG.dpr,s=BIG.s0*BIG.z,W=BIG.W,H=BIG.H,T=(x,z)=>[W/2+(x-BIG.vx)*s,H/2+(z-BIG.vz)*s];c.fillStyle='#17121f';c.fillRect(0,0,W,H);
+  if(BIG.win){const v=bigWin(),w=BIG.win;if((v[0]<w[0]-1&&w[0]>BB[0]-29)||(v[1]<w[1]-1&&w[1]>BB[1]-29)||(v[2]>w[2]+1&&w[2]<BB[2]+29)||(v[3]>w[3]+1&&w[3]<BB[3]+29)){clearTimeout(bigImgT);bigImgT=setTimeout(()=>{if(BIG){bigImg();bigDraw()}},120)}}
   {const k=s/BIG.si,[u0,v0]=T(-BIG.ix/BIG.si,-BIG.iz/BIG.si);c.imageSmoothingEnabled=true;c.drawImage(BIG.img,u0,v0,BIG.img.width*k,BIG.img.height*k)}
   $('bmZ').textContent=BIG.z.toFixed(1)+'x';
   const dot=(x,z,col,r=4,lbl)=>{const [u,v]=T(x,z);c.beginPath();c.arc(u,v,r*dpr,0,7);c.fillStyle=col;c.fill();c.lineWidth=1.5*dpr;c.strokeStyle='#000';c.stroke();if(lbl){c.font=`700 ${Math.round(10*dpr)}px Rubik,sans-serif`;c.fillStyle='#fff';c.textAlign='left';c.fillText(lbl,u+7*dpr,v)}};
@@ -2431,7 +2437,7 @@ function owInit(){owState();owLocs();
   const sp=freeNear(LOC.seppe.x,LOC.seppe.z);SEPPE.x=sp.x;SEPPE.z=sp.z;const s=sign('WERKPLAATS','#e65a19','Seppe: brommers & co');s.position.set(sp.x,4.6,sp.z+.01);scene.add(s);
   const sm=human({shirt:'#3a4a6a',skin:'#f0c8a8',cap:1,capCol:'#e65a19',pants:'#2a3040'});scene.add(sm);place(sm,sp.x+1.2,sp.z+1.2,0);SEPPE.g=sm;
   for(const k of ['seppe'])mark(sp,'#e65a19','🔧',{h:4,r:1,lbl:'Seppe'});
-  try{buildKermis()}catch(e){console.error('kermis',e)}try{buildForest()}catch(e){console.error('bos',e)}try{owChunkify();owSplitMeshes()}catch(e){console.error('vakken',e)}try{buildCollect()}catch(e){console.error('verzamel',e)}
+  try{buildKermis()}catch(e){console.error('kermis',e)}try{buildForest()}catch(e){console.error('bos',e)}try{owChunkify();owSplitMeshes();owWarm()}catch(e){console.error('vakken',e)}try{buildCollect()}catch(e){console.error('verzamel',e)}
   propMarks();const b=freeNear(LOC.markt.x-8,LOC.markt.z+6);BENCH=b;const bg=new THREE.Group();B3(1.8,.12,.5,'#6a4a2a',0,.45,0,bg);B3(1.8,.5,.1,'#6a4a2a',0,.75,-.25,bg);B3(.1,.45,.4,'#2a2a2a',-.8,.22,0,bg);B3(.1,.45,.4,'#2a2a2a',.8,.22,0,bg);bg.position.set(b.x,0,b.z);scene.add(bg);
   owQuality();owSky(1);
   const cs=document.createElement('style');cs.textContent='body.owT #owMenuB,body.owT #owPhoneB,body.owT #owClock,body.owT .top,body.owT #tut{visibility:hidden}';document.head.appendChild(cs)}
@@ -2455,10 +2461,13 @@ function owChunkify(){const CS=240,list=[];scene.traverse(o=>{if(o.isInstancedMe
 function owSplitMeshes(){const CS=320,list=[];for(const o of scene.children)if(o.isMesh&&!o.isInstancedMesh&&o.geometry&&o.geometry.attributes.position&&o.geometry.attributes.position.count>9000){o.geometry.computeBoundingBox();const b=o.geometry.boundingBox;if(b.max.x-b.min.x>2*CS||b.max.z-b.min.z>2*CS)list.push(o)}
   for(const o of list){const g=o.geometry.index?o.geometry.toNonIndexed():o.geometry,pos=g.attributes.position,n=pos.count/3,names=Object.keys(g.attributes),cells=new Map();o.updateMatrixWorld();
     for(let t=0;t<n;t++){const i=t*3,cx=(pos.getX(i)+pos.getX(i+1)+pos.getX(i+2))/3,cz=(pos.getZ(i)+pos.getZ(i+1)+pos.getZ(i+2))/3,k=Math.floor(cx/CS)+','+Math.floor(cz/CS);let c=cells.get(k);if(!c)cells.set(k,c=[]);c.push(t)}
-    if(cells.size<3)continue;const grp=new THREE.Group();grp.position.copy(o.position);grp.rotation.copy(o.rotation);grp.scale.copy(o.scale);grp.visible=o.visible;grp.renderOrder=o.renderOrder;
+    if(cells.size<3)continue;const grp=new THREE.Group();grp.position.copy(o.position);grp.rotation.copy(o.rotation);grp.scale.copy(o.scale);grp.visible=o.visible;
     for(const [k,tris] of cells){const ng=new THREE.BufferGeometry();for(const nm of names){const a=g.attributes[nm],sz=a.itemSize,arr=new a.array.constructor(tris.length*3*sz);let w=0;for(const t of tris){const base=t*3*sz;for(let q=0;q<3*sz;q++)arr[w++]=a.array[base+q]}ng.setAttribute(nm,new THREE.BufferAttribute(arr,sz,a.normalized))}
-      ng.computeBoundingSphere();const m=new THREE.Mesh(ng,o.material);m.frustumCulled=false;m.renderOrder=o.renderOrder;m.name=o.name;Object.assign(m.userData,o.userData);const sp=ng.boundingSphere.clone();sp.center.add(o.position);m.userData.sph=sp;grp.add(m);CHUNKS.push(m)}
-    grp.name=o.name;scene.add(grp);scene.remove(o)}}
+      ng.computeBoundingSphere();for(const nm of names)ng.attributes[nm].onUpload(owFreeArr);const m=new THREE.Mesh(ng,o.material);m.frustumCulled=false;m.renderOrder=o.renderOrder;m.name=o.name;Object.assign(m.userData,o.userData);const sp=ng.boundingSphere.clone();sp.center.add(o.position);m.userData.sph=sp;grp.add(m);CHUNKS.push(m)}
+    grp.name=o.name;scene.add(grp);scene.remove(o);o.geometry.dispose();if(g!==o.geometry)g.dispose()}}
+function owFreeArr(){this.array=null}
+// alles 1 keer naar de grafische kaart sturen, dan zijn de kopieen in het geheugen weg
+function owWarm(){const v=CHUNKS.map(c=>c.visible);CHUNKS.forEach(c=>c.visible=true);try{R.render(scene,cam)}catch(e){}CHUNKS.forEach((c,i)=>c.visible=v[i]);CHT=0}
 const FRU=new THREE.Frustum(),FRM=new THREE.Matrix4();let CHT=0;
 function chunkCull(dt){CHT-=dt;if(CHT>0)return;CHT=.15;cam.updateMatrixWorld();FRM.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);FRU.setFromProjectionMatrix(FRM);const far=cam.far,p=cam.position;
   for(const ch of CHUNKS){const s=ch.userData.sph;ch.visible=!!P.in?false:(Math.hypot(s.center.x-p.x,s.center.z-p.z)-s.radius<far&&FRU.intersectsSphere(s))}}
@@ -2783,9 +2792,11 @@ for(const k in T){if(k==='when')continue;const f=T[k];T[k]=(...a)=>{const o=f(..
 // ---------- botsingsraster van 1 m: kleine spleten tussen gebouwen dicht, ingesloten hoekjes geblokkeerd
 let RAS=null;
 function owRaster(){
-  const x0=Math.floor(BB[0])-20,z0=Math.floor(BB[1])-20,W=Math.ceil(BB[2]-x0)+20,H=Math.ceil(BB[3]-z0)+20,A=new Uint8Array(W*H);
+  // alleen het oude centrum (dichte bebouwing); de rest van Geel heeft genoeg ruimte tussen de huizen
+  let RB=BB;if(GEELR){RB=[1e9,1e9,-1e9,-1e9];const sn=new Set();for(const list of grid.values())for(const p of list){if(sn.has(p))continue;sn.add(p);const b=p.bb;if(!inW((b[0]+b[2])/2,(b[1]+b[3])/2,0,1))continue;RB=[Math.min(RB[0],b[0]),Math.min(RB[1],b[1]),Math.max(RB[2],b[2]),Math.max(RB[3],b[3])]}if(RB[0]>RB[2])RB=BB}
+  const x0=Math.floor(RB[0])-20,z0=Math.floor(RB[1])-20,W=Math.ceil(RB[2]-x0)+20,H=Math.ceil(RB[3]-z0)+20,A=new Uint8Array(W*H);
   const seen=new Set();
-  for(const list of grid.values())for(const p of list){if(seen.has(p))continue;seen.add(p);const b=p.bb;
+  for(const list of grid.values())for(const p of list){if(seen.has(p))continue;seen.add(p);const b=p.bb;if(b[2]<x0||b[3]<z0||b[0]>x0+W||b[1]>z0+H)continue;
     for(let z=Math.max(0,Math.floor(b[1]-z0));z<=Math.min(H-1,Math.ceil(b[3]-z0));z++)for(let x=Math.max(0,Math.floor(b[0]-x0));x<=Math.min(W-1,Math.ceil(b[2]-x0));x++){if(A[z*W+x])continue;if(inPoly(x0+x+.5,z0+z+.5,p))A[z*W+x]=1}}
   // sluiten: uitzetten en weer krimpen (3x3), vult spleten tot ongeveer 2 m
   const D=new Uint8Array(W*H);
@@ -3156,7 +3167,7 @@ function bassApp(b,back){BM.app=1;$('owPhT').textContent='BASSMENT';if(!BM.list.
 $('owRadio').addEventListener('click',()=>{BM.hold=false});
 {const b=$('owRadio');if(b)b.textContent='📻 BASSMENT'}
 // ---------- nieuwe versie online? Dan één keer vanzelf herladen (gsm's houden oude bestanden lang bij)
-const OWVER='0993bed9a9';
+const OWVER='e35f66b0bf';
 function owVerCheck(){fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=v.trim();if(!v||v===OWVER||OWVER.length!==10)return;const k='owReload'+v;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1);
   if(typeof S!=='undefined'&&ready&&!MS.id&&!WANT.on)try{save()}catch(e){}location.reload()}).catch(()=>{})}
 owVerCheck();addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(TITLE.on||busy))owVerCheck()});

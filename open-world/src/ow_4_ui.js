@@ -91,7 +91,7 @@ function owInit(){owState();owLocs();
   const sp=freeNear(LOC.seppe.x,LOC.seppe.z);SEPPE.x=sp.x;SEPPE.z=sp.z;const s=sign('WERKPLAATS','#e65a19','Seppe: brommers & co');s.position.set(sp.x,4.6,sp.z+.01);scene.add(s);
   const sm=human({shirt:'#3a4a6a',skin:'#f0c8a8',cap:1,capCol:'#e65a19',pants:'#2a3040'});scene.add(sm);place(sm,sp.x+1.2,sp.z+1.2,0);SEPPE.g=sm;
   for(const k of ['seppe'])mark(sp,'#e65a19','🔧',{h:4,r:1,lbl:'Seppe'});
-  try{buildKermis()}catch(e){console.error('kermis',e)}try{buildForest()}catch(e){console.error('bos',e)}try{owChunkify();owSplitMeshes()}catch(e){console.error('vakken',e)}try{buildCollect()}catch(e){console.error('verzamel',e)}
+  try{buildKermis()}catch(e){console.error('kermis',e)}try{buildForest()}catch(e){console.error('bos',e)}try{owChunkify();owSplitMeshes();owWarm()}catch(e){console.error('vakken',e)}try{buildCollect()}catch(e){console.error('verzamel',e)}
   propMarks();const b=freeNear(LOC.markt.x-8,LOC.markt.z+6);BENCH=b;const bg=new THREE.Group();B3(1.8,.12,.5,'#6a4a2a',0,.45,0,bg);B3(1.8,.5,.1,'#6a4a2a',0,.75,-.25,bg);B3(.1,.45,.4,'#2a2a2a',-.8,.22,0,bg);B3(.1,.45,.4,'#2a2a2a',.8,.22,0,bg);bg.position.set(b.x,0,b.z);scene.add(bg);
   owQuality();owSky(1);
   const cs=document.createElement('style');cs.textContent='body.owT #owMenuB,body.owT #owPhoneB,body.owT #owClock,body.owT .top,body.owT #tut{visibility:hidden}';document.head.appendChild(cs)}
@@ -115,10 +115,13 @@ function owChunkify(){const CS=240,list=[];scene.traverse(o=>{if(o.isInstancedMe
 function owSplitMeshes(){const CS=320,list=[];for(const o of scene.children)if(o.isMesh&&!o.isInstancedMesh&&o.geometry&&o.geometry.attributes.position&&o.geometry.attributes.position.count>9000){o.geometry.computeBoundingBox();const b=o.geometry.boundingBox;if(b.max.x-b.min.x>2*CS||b.max.z-b.min.z>2*CS)list.push(o)}
   for(const o of list){const g=o.geometry.index?o.geometry.toNonIndexed():o.geometry,pos=g.attributes.position,n=pos.count/3,names=Object.keys(g.attributes),cells=new Map();o.updateMatrixWorld();
     for(let t=0;t<n;t++){const i=t*3,cx=(pos.getX(i)+pos.getX(i+1)+pos.getX(i+2))/3,cz=(pos.getZ(i)+pos.getZ(i+1)+pos.getZ(i+2))/3,k=Math.floor(cx/CS)+','+Math.floor(cz/CS);let c=cells.get(k);if(!c)cells.set(k,c=[]);c.push(t)}
-    if(cells.size<3)continue;const grp=new THREE.Group();grp.position.copy(o.position);grp.rotation.copy(o.rotation);grp.scale.copy(o.scale);grp.visible=o.visible;grp.renderOrder=o.renderOrder;
+    if(cells.size<3)continue;const grp=new THREE.Group();grp.position.copy(o.position);grp.rotation.copy(o.rotation);grp.scale.copy(o.scale);grp.visible=o.visible;
     for(const [k,tris] of cells){const ng=new THREE.BufferGeometry();for(const nm of names){const a=g.attributes[nm],sz=a.itemSize,arr=new a.array.constructor(tris.length*3*sz);let w=0;for(const t of tris){const base=t*3*sz;for(let q=0;q<3*sz;q++)arr[w++]=a.array[base+q]}ng.setAttribute(nm,new THREE.BufferAttribute(arr,sz,a.normalized))}
-      ng.computeBoundingSphere();const m=new THREE.Mesh(ng,o.material);m.frustumCulled=false;m.renderOrder=o.renderOrder;m.name=o.name;Object.assign(m.userData,o.userData);const sp=ng.boundingSphere.clone();sp.center.add(o.position);m.userData.sph=sp;grp.add(m);CHUNKS.push(m)}
-    grp.name=o.name;scene.add(grp);scene.remove(o)}}
+      ng.computeBoundingSphere();for(const nm of names)ng.attributes[nm].onUpload(owFreeArr);const m=new THREE.Mesh(ng,o.material);m.frustumCulled=false;m.renderOrder=o.renderOrder;m.name=o.name;Object.assign(m.userData,o.userData);const sp=ng.boundingSphere.clone();sp.center.add(o.position);m.userData.sph=sp;grp.add(m);CHUNKS.push(m)}
+    grp.name=o.name;scene.add(grp);scene.remove(o);o.geometry.dispose();if(g!==o.geometry)g.dispose()}}
+function owFreeArr(){this.array=null}
+// alles 1 keer naar de grafische kaart sturen, dan zijn de kopieen in het geheugen weg
+function owWarm(){const v=CHUNKS.map(c=>c.visible);CHUNKS.forEach(c=>c.visible=true);try{R.render(scene,cam)}catch(e){}CHUNKS.forEach((c,i)=>c.visible=v[i]);CHT=0}
 const FRU=new THREE.Frustum(),FRM=new THREE.Matrix4();let CHT=0;
 function chunkCull(dt){CHT-=dt;if(CHT>0)return;CHT=.15;cam.updateMatrixWorld();FRM.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);FRU.setFromProjectionMatrix(FRM);const far=cam.far,p=cam.position;
   for(const ch of CHUNKS){const s=ch.userData.sph;ch.visible=!!P.in?false:(Math.hypot(s.center.x-p.x,s.center.z-p.z)-s.radius<far&&FRU.intersectsSphere(s))}}
