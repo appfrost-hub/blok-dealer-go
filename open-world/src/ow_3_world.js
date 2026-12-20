@@ -98,7 +98,7 @@ function polTick(dt,t){
   // ziet de politie je?
   let seen=false;for(const c of cops){if(c.mode!=='chase')continue;const d=Math.hypot(c.x-P.x,c.z-P.z);if(d<(OWT.fog>.5?22:40)&&los(c.x,c.z,P.x,P.z)){seen=true;break}}
   for(const c of cars)if(c.police&&c!==P.car&&Math.hypot(c.x-P.x,c.z-P.z)<(OWT.fog>.5?20:34)&&los(c.x,c.z,P.x,P.z))seen=true;
-  if(POL.heli&&!P.in&&!(BRG&&bh(P.x,P.z)<=0&&Math.hypot(P.x-BRG.cx,P.z-BRG.cz)<14))seen=true;
+  if(POL.heli&&!POL.heli.fall&&!P.in&&!(BRG&&bh(P.x,P.z)<=0&&Math.hypot(P.x-BRG.cx,P.z-BRG.cz)<14))seen=true;
   if(seen){POL.seen={x:P.x,z:P.z};POL.hide=0}else POL.hide+=dt;
   if(st>=2&&!inCircle()&&POL.hide>18+st*7){WANT.on=false;WANT.stars=0;WANT.out=0;for(const c of cops)if(c.mode==='chase'){c.mode='patrol';c.alert.visible=false;c.edge.material.color.set('#fff3a0');c.fill.material.color.set('#fff3a0');c.w=null}toast('Je bent ze kwijt. De politie stopt met zoeken.');ST('escapes');polReset();return}
   // politiewagens rijden naar waar je het laatst gezien bent
@@ -122,8 +122,14 @@ function polTick(dt,t){
   POL.rbT-=dt;if(st>=3&&P.car&&Math.abs(P.car.speed)>7&&POL.rbT<=0){POL.rbT=26;polRoadblock()}
   for(let i=POL.rb.length-1;i>=0;i--){const r=POL.rb[i];r.t-=dt;if(r.t<=0){r.cars.forEach(removeVeh);POL.rb.splice(i,1)}}
   // helikopter bij 5 sterren
-  if(st>=5&&!POL.heli){const g=new THREE.Group();B3(2.4,1.4,4,'#203a78',0,0,0,g);B3(.5,.5,4,'#203a78',0,.2,-3.6,g);const rot=B3(9,.08,.3,'#111',0,1,0,g);const sp=new THREE.Mesh(new THREE.ConeGeometry(6,30,20,1,true),new THREE.MeshBasicMaterial({color:'#fff8c0',transparent:true,opacity:.12,depthWrite:false,side:THREE.DoubleSide}));sp.position.y=-15;g.add(sp);scene.add(g);POL.heli={g,rot,x:P.x-60,z:P.z-60};toast('Een helikopter! Zoek dekking onder de fly-over of ga binnen.',true)}
-  if(POL.heli){const h=POL.heli;h.x+=(P.x-h.x)*Math.min(1,dt*.5);h.z+=(P.z-h.z)*Math.min(1,dt*.5);h.g.position.set(h.x,32,h.z);h.rot.rotation.y+=dt*25;if(AC&&Math.random()<dt*6)nz(now(),.06,'lowpass',180,.05,SFX)}}
+  if(POL.heliCD>0)POL.heliCD-=dt;
+  if(st>=5&&!POL.heli&&!(POL.heliCD>0)){const g=new THREE.Group();B3(2.4,1.4,4,'#203a78',0,0,0,g);B3(.5,.5,4,'#203a78',0,.2,-3.6,g);B3(1.9,.7,1.2,'#a8c0d8',0,.15,1.6,g);B3(.12,.6,.12,'#222',.8,-.9,.6,g);B3(.12,.6,.12,'#222',-.8,-.9,.6,g);B3(.1,.1,3,'#222',.8,-1.2,0,g);B3(.1,.1,3,'#222',-.8,-1.2,0,g);const rot=B3(9,.08,.3,'#111',0,1,0,g);B3(.3,9,.08,'#111',0,1,0,rot);const sp=new THREE.Mesh(new THREE.ConeGeometry(6,30,20,1,true),new THREE.MeshBasicMaterial({color:'#fff8c0',transparent:true,opacity:.12,depthWrite:false,side:THREE.DoubleSide}));sp.position.y=-15;g.add(sp);scene.add(g);POL.heli={g,rot,sp,x:P.x-60,z:P.z-60,y:26,hp:420,max:420,ang:Math.random()*6,heli:1};toast('Een helikopter! Schiet hem neer of zoek dekking.',true)}
+  if(POL.heli){const h=POL.heli;
+    if(h.fall){h.vy=(h.vy||0)-9.8*dt;h.y+=h.vy*dt;h.g.rotation.y+=dt*5;h.g.rotation.z=Math.min(.9,h.g.rotation.z+dt*.5);h.rot.rotation.y+=dt*8;if(typeof puff==='function'&&Math.random()<dt*25)puff(h.x,h.y+.5,h.z,['#2a2628','#4a4446','#ff7a2a'],1,.8,.4,1.6,{g:-1,grow:2.4});
+      if(h.y<=1.2){scene.remove(h.g);POL.heli=null;POL.heliCD=70;if(typeof owExplode==='function')owExplode(h.x,1,h.z,7,220);return}}
+    else{h.ang+=dt*.28;const tx=P.x+Math.cos(h.ang)*17,tz=P.z+Math.sin(h.ang)*17;h.x+=(tx-h.x)*Math.min(1,dt*.6);h.z+=(tz-h.z)*Math.min(1,dt*.6);h.g.rotation.y=Math.PI/2-Math.atan2(P.z-h.z,P.x-h.x);h.g.rotation.x=.12;h.rot.rotation.y+=dt*25;
+      h.sp.rotation.x=0;}
+    h.g.position.set(h.x,h.y,h.z);if(AC&&Math.random()<dt*6)nz(now(),.06,'lowpass',180,.05,SFX)}}
 // dichtste kruispunt zonder afstandsgrens
 function polNode(x,z){let b=null,bd=1e9;for(const n of NAV){const d=Math.hypot(n.x-x,n.z-z);if(d<bd){bd=d;b=n}}return b}
 function polCop(x,z,swat){spawnCop(0);const e=cops[cops.length-1];const p=freeNear(x,z);e.x=p.x;e.z=p.z;e.w=null;if(swat&&e.g.userData.recolor){e.hp=160;e.g.userData.recolor('Shirt','#1a1a1e');e.g.userData.recolor('Vest','#2a2a2e');e.g.userData.recolor('Hat','#111')}else if(swat){e.hp=160;e.g.traverse(o=>{if(o.isMesh&&o.material&&o.material.color&&o.material.color.getHexString()==='203a78')o.material=MAT('#1a1a1e')})}POL.extra.push(e);return e}

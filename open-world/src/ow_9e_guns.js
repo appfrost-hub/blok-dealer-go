@@ -69,7 +69,7 @@ function muzzleOf(g,out){const u=g&&g.userData;const m=u&&u.gunM&&u.gunM.userDat
   out.set(g?g.position.x:P.x,(g?g.position.y:0)+1.15,g?g.position.z:P.z);return false}
 
 // ---------- schade aan auto's
-function carOf(x,z,r=.2){for(const c of cars){if(c===P.car)continue;const cx=c.rx??c.x,cz=c.rz??c.z;if(Math.abs(cx-x)>4||Math.abs(cz-z)>4)continue;const ca=Math.cos(c.a),sa=Math.sin(c.a),dx=x-cx,dz=z-cz,f=Math.max(-1.5,Math.min(1.5,dx*ca+dz*sa));if(Math.hypot(dx-ca*f,dz-sa*f)<1.1+r)return c}return null}
+function carOf(x,z,r=.2){for(const c of cars){if(c===P.car)continue;const cx=c.rx??c.x,cz=c.rz??c.z;if(Math.abs(cx-x)>4||Math.abs(cz-z)>4)continue;if(boxIn({x:cx,z:cz,a:c.a,kind:c.kind},x,z,r))return c}return null}
 let CARHOLE=null;
 function carMark(c,wx,wy,wz,fx,fz,size,dark){// gat of deuk aan de auto vastmaken (beweegt mee)
   if(!c.g)return;c.marks=c.marks||[];if(c.marks.length>=10){const o=c.marks.shift();c.g.remove(o)}decInit();
@@ -83,15 +83,16 @@ function carSmokeTick(dt){for(const c of cars){if(!(c.dmg>70)||!c.g)continue;if(
 
 // ---------- schot van de speler (wordt aangeroepen vanuit fire())
 function owShot(w,tgt,id){const g=P.g,u=g.userData;muzzleOf(g,_gV);const a=_gV.clone();
-  const dirA=P.a,dir=new THREE.Vector3(Math.cos(dirA),0,Math.sin(dirA));flashAt(a,dir,id==='shotgun');
+  const AE=AIM.on&&!tgt?aimEnd():null,dirA=AE?Math.atan2(AE.dz,AE.dx):P.a,dir=new THREE.Vector3(Math.cos(dirA),AE?AE.slope:0,Math.sin(dirA));flashAt(a,dir,id==='shotgun');
   // huls uitwerpen
   if(id!=='shotgun')puff(a.x-dir.z*.1,a.y,a.z+dir.x*.1,'#d8a840',1,1.6,.025,.9,{dx:-dir.z*1.4,dz:dir.x*1.4,up:1.2,upr:.5});
   const pel=id==='shotgun'?6:1;
   for(let k=0;k<pel;k++){const spr=id==='shotgun'?(Math.random()-.5)*.22:id==='uzi'?(Math.random()-.5)*.06:(Math.random()-.5)*.015;const da=dirA+spr,dx=Math.cos(da),dz=Math.sin(da);
     let end=null,hitN=null,hitCar=null;
-    if(tgt&&k===0){end=new THREE.Vector3(tgt.x+(Math.random()-.5)*.15,1.05+Math.random()*.3,tgt.z+(Math.random()-.5)*.15)}
+    if(tgt&&k===0){end=new THREE.Vector3(tgt.x+(Math.random()-.5)*.15,tgt.heli?tgt.y+(Math.random()-.5)*.6:1.05+Math.random()*.3,tgt.z+(Math.random()-.5)*.15)}
     else{const R=w.range,wh=wallHit(a.x,a.z,dx,dz,R);let L=wh?wh.t:R;for(let d=.5;d<L;d+=.45){const c=carOf(a.x+dx*d,a.z+dz*d);if(c){hitCar=c;L=d;break}}
-      if(wh&&!hitCar)hitN=wh.n;const x=a.x+dx*L,z=a.z+dz*L;end=new THREE.Vector3(x,1.15+Math.random()*.25-.2*(L/R),z)}
+      if(AE&&AE.slope<-.01){const Lg=(a.y-.03)/-AE.slope;if(Lg<L){L=Lg;hitCar=null;hitN=null;const x=a.x+dx*L,z=a.z+dz*L;end=new THREE.Vector3(x,.03,z);decPut(DEC.hole||(decInit(),DEC.hole),x,.035,z,null,null,.14);puff(x,.05,z,['#8a8078','#6a6058'],3,1.5,.05,.4,{up:1.5});tracer3(a,end);continue}}
+      if(wh&&!hitCar)hitN=wh.n;const x=a.x+dx*L,z=a.z+dz*L;end=new THREE.Vector3(x,AE?Math.max(.05,a.y+AE.slope*L):1.15+Math.random()*.25-.2*(L/R),z)}
     tracer3(a,end);
     if(hitN){decPut(DEC.hole||(decInit(),DEC.hole),end.x+hitN[0]*.03,end.y,end.z+hitN[1]*.03,hitN[0],hitN[1],.16+Math.random()*.08);puff(end.x,end.y,end.z,['#b8b0a8','#8a8078','#d8d0c8'],4,2,.05,.5,{dx:hitN[0]*2,dz:hitN[1]*2})}
     if(hitCar){carMark(hitCar,end.x,end.y,end.z,-dx,-dz,.14,false);carDamage(hitCar,w.dmg*.35,end.x,end.y,end.z);if(hitCar.driver&&!hitCar.police&&Math.random()<.5)hitCar.speed*=.5}}}
@@ -111,14 +112,14 @@ function owBlood(e,big){if(!e)return;const y=1.1;puff(e.x,y,e.z,['#8a0a10','#b01
 // ---------- bazooka: raket + ontploffing
 const ROCKETS=[];
 function owRocket(tgt){const g=P.g,u=g.userData;muzzleOf(g,_gV);const a=_gV.clone();let dir;
-  if(tgt){dir=new THREE.Vector3(tgt.x-a.x,1.0-a.y,tgt.z-a.z).normalize()}else dir=new THREE.Vector3(Math.cos(P.a),-.02,Math.sin(P.a));
+  if(tgt){dir=new THREE.Vector3(tgt.x-a.x,(tgt.heli?tgt.y:1.0)-a.y,tgt.z-a.z).normalize()}else if(AIM.on){const e=aimEnd();dir=new THREE.Vector3(e.dx,e.slope,e.dz).normalize()}else dir=new THREE.Vector3(Math.cos(P.a),-.02,Math.sin(P.a));
   const m=new THREE.Group();const b=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,.45,8).rotateX(Math.PI/2),gmat('#5a6a3a'));const tp=new THREE.Mesh(new THREE.ConeGeometry(.05,.15,8).rotateX(Math.PI/2),gmat('#7a7a6a'));tp.position.z=.3;m.add(b,tp);m.position.copy(a);m.lookAt(_gV2.copy(a).add(dir));scene.add(m);
   flashAt(a,dir,true);puff(a.x-dir.x*1.2,a.y,a.z-dir.z*1.2,['#d8d4d0','#a8a4a0'],8,1.5,.18,.8,{g:-1,grow:2});
   if(u.gunM&&u.gunM.userData.tip)u.gunM.userData.tip.visible=false;
   ROCKETS.push({m,p:a,d:dir,t:0,sp:34});bang(.8,.5)}
 function rocketTick(dt){for(let i=ROCKETS.length-1;i>=0;i--){const r=ROCKETS[i];r.t+=dt;const st=r.sp*dt;let boom=false;
     for(let s=0;s<3&&!boom;s++){r.p.addScaledVector(r.d,st/3);const x=r.p.x,z=r.p.z;
-      if(r.p.y<.1||carOf(x,z,.05)||r.t>2.2||wallHit(x-r.d.x*st/3,z-r.d.z*st/3,r.d.x,r.d.z,st/3+.1))boom=true;
+      if(r.p.y<.1||(POL.heli&&!POL.heli.fall&&Math.hypot(POL.heli.x-x,POL.heli.y-r.p.y,POL.heli.z-z)<2.8)||carOf(x,z,.05)||r.t>2.2||wallHit(x-r.d.x*st/3,z-r.d.z*st/3,r.d.x,r.d.z,st/3+.1))boom=true;
       else for(const e of [...civs,...cops,...OWE,...dealers,...klanten]){if(e.dead||e.mode==='dead')continue;if(Math.abs(e.x-x)<.6&&Math.abs(e.z-z)<.6&&r.p.y<2){boom=true;break}}}
     r.m.position.copy(r.p);puff(r.p.x-r.d.x*.3,r.p.y,r.p.z-r.d.z*.3,['#cfcac4','#9a9590','#ffb84a'],1,.3,.14,.9,{g:-.5,grow:2.5});
     if(boom){scene.remove(r.m);ROCKETS.splice(i,1);owExplode(r.p.x,Math.max(.4,r.p.y),r.p.z,6.5,260)}}
@@ -131,22 +132,40 @@ function owExplode(x,y,z,r,dmg){if(!BOOM){BOOM=new THREE.Mesh(new THREE.Icosahed
   puff(x,y,z,['#3a3430','#5a524a','#7a6a5a'],14,7,.12,1.4,{g:12,up:.8,upr:.8});
   decInit();decPut(DEC.scorch,x,.04,z,null,null,r*.75);bang(1.6,.25);setTimeout(()=>bang(.8,.15),90);
   if(typeof camShake!=='undefined')camShake=Math.max(camShake||0,.6);
-  const near=(e)=>Math.hypot(e.x-x,e.z-z);
+  const near=(e)=>y>6?1e9:Math.hypot(e.x-x,e.z-z);if(POL.heli&&!POL.heli.fall&&Math.hypot(POL.heli.x-x,POL.heli.y-y,POL.heli.z-z)<r+2)heliHit(999,x,y,z);
   for(const c of civs.slice())if(!c.dead&&near(c)<r){hitCiv(c,999);owBlood(c,true)}
   for(const c of cops.slice())if(c.mode!=='dead'&&near(c)<r){setChase(c);c.hp-=dmg;if(c.hp<=0){killCop(c);owBlood(c,true)}}
   for(const e of OWE.slice())if(e.mode!=='dead'&&near(e)<r){e.hp-=dmg*(1-near(e)/r*.6);owHitEnemy(e);owBlood(e,true)}
-  for(const c of cars)if(near(c)<r+1.5){carDamage(c,dmg*(1-near(c)/(r+1.5)*.5));carMark(c,c.x,1,c.z,x-c.x,z-c.z,.9,true);if(c.driver&&!c.police)c.speed=0}
-  const dp=Math.hypot(P.x-x,P.z-z);if(dp<r){hurt(Math.round(55*(1-dp/r)));owBlood(P,false)}
+  for(const c of cars)if(near(c)<r+1.5){carDamage(c,dmg*(1-near(c)/(r+1.5)*.5));carMark(c,c.x,1,c.z,x-c.x,z-c.z,.9,true);carDent(c,x,z,22*(1-near(c)/(r+1.5)*.5));if(c.driver&&!c.police)c.speed=0}
+  const dp=y>6?1e9:Math.hypot(P.x-x,P.z-z);if(dp<r){hurt(Math.round(55*(1-dp/r)));owBlood(P,false)}
   scare(x,z,60);if(!owQuietGuns()){wanted(2);alertCops(x,z,80)}}
 function boomTick(dt){if(BOOM&&BOOM.visible){const u=BOOM.userData;u.t+=dt;const f=u.t/.45;if(f>=1){BOOM.visible=false;return}BOOM.scale.setScalar(u.r*.42*(.3+.7*Math.sqrt(f)));BOOM.material.opacity=.9*(1-f)}
   if(FLASH&&FLASH.visible){FLASH.userData.t-=dt;if(FLASH.userData.t<=0)FLASH.visible=false}}
 
 // ---------- botsingen: vonken, brokstukken, deuken; barst in de muur
-function owCarImpact(c,sp,wall){const fx=Math.cos(c.a)*(c.speed>=0?1:-1),fz=Math.sin(c.a)*(c.speed>=0?1:-1),x=c.x+fx*2.1,z=c.z+fz*2.1;
+function owCarImpact(c,sp,wall,px,pz){let fx=Math.cos(c.a)*(c.speed>=0?1:-1),fz=Math.sin(c.a)*(c.speed>=0?1:-1),x=c.x+fx*2.1,z=c.z+fz*2.1;
+  if(px!==undefined){x=px;z=pz;const d=Math.hypot(x-c.x,z-c.z)||1;fx=(x-c.x)/d;fz=(z-c.z)/d}
   puff(x,.6,z,['#ffd27a','#fff3c0','#ff9a3a'],Math.min(14,4+sp*.5),4,.05,.4,{g:8,dx:-fx*2,dz:-fz*2});
   puff(x,.7,z,['#cfe8ff','#a8c8e0',c.col||'#888'],Math.min(10,2+sp*.3),3,.07,1,{g:12});
-  carMark(c,x-fx*.2,.75+Math.random()*.3,z-fz*.2,fx,fz,.35+Math.min(.5,sp*.02),true);carDamage(c,sp*2.2);
+  carMark(c,x-fx*.2,.75+Math.random()*.3,z-fz*.2,fx,fz,.35+Math.min(.5,sp*.02),true);carDamage(c,sp*2.2);carDent(c,x,z,sp);
   if(wall){decInit();decPut(DEC.hole,x+fx*.05,.6+Math.random()*.5,z+fz*.05,-fx,-fz,.5+Math.min(.6,sp*.03))}}
-
-function gunFxTick(dt){pfxTick(dt);rocketTick(dt);boomTick(dt);carSmokeTick(dt);
+// ---------- echte deuken: hoekpunten van de carrosserie rond de klap naar binnen duwen, ruiten barsten, bumper hangt los
+let CRACK=null;const _dM=new THREE.Matrix4(),_dI=new THREE.Matrix4(),_dP=new THREE.Vector3();
+function crackMat(){if(CRACK)return CRACK;const tx=canvasTex(256,128,c=>{c.fillStyle='#5a7088';c.fillRect(0,0,256,128);c.strokeStyle='rgba(235,245,255,.85)';c.lineWidth=1.4;
+  for(let k=0;k<3;k++){const cx=40+Math.random()*176,cy=20+Math.random()*88;for(let i=0;i<9;i++){let x=cx,y=cy,a=i/9*6.283+Math.random()*.4;c.beginPath();c.moveTo(x,y);for(let j=0;j<5;j++){x+=Math.cos(a)*14;y+=Math.sin(a)*14;a+=(Math.random()-.5)*.8;c.lineTo(x,y)}c.stroke()}for(let r=8;r<40;r+=12){c.beginPath();c.arc(cx,cy,r,0,6.283);c.stroke()}}});
+  return CRACK=new THREE.MeshLambertMaterial({map:tx,emissive:'#101820'})}
+function carDent(c,wx,wz,sp){if(!c.g||sp<5)return;const g=c.g;c.dent=(c.dent||0);if(c.dent>1.6)return;const pw=Math.min(.32,sp*.014)*(1-c.dent/2);c.dent+=pw;
+  g.updateMatrixWorld(true);_dI.copy(g.matrixWorld).invert();const lp=_dP.set(wx,.7,wz).applyMatrix4(_dI),ln=Math.hypot(lp.x,lp.z)||1,nx=-lp.x/ln,nz=-lp.z/ln,R=1.25;
+  g.traverse(o=>{if(!o.isMesh||!o.geometry||o.userData._sh||o.isInstancedMesh)return;const m=_dM.multiplyMatrices(_dI,o.matrixWorld);
+    const mx=m.elements[12],mz=m.elements[14];if(Math.hypot(mx-lp.x,mz-lp.z)>3.2)return;
+    if(o.material&&(o.material.userData.glass||(o.material.color&&o.material.color.getHex()===0x5a7088))){if(c.dent>.25||sp>14){o.material=crackMat();puff(wx,1.1,wz,['#dff0ff','#b8d8f0','#ffffff'],6,3,.04,.8,{g:12})}}
+    // kleine losse delen (bumper, lichten, platen): gaan scheef hangen
+    const bb=o.geometry.boundingBox||(o.geometry.computeBoundingBox(),o.geometry.boundingBox),sz=bb.max.x-bb.min.x+bb.max.y-bb.min.y+bb.max.z-bb.min.z;
+    if(sz<2.6&&Math.hypot(mx-lp.x,mz-lp.z)<1.4&&sp>9&&!o.userData.hang){o.userData.hang=1;o.rotation.z+=(Math.random()-.5)*.5;o.rotation.y+=(Math.random()-.5)*.3;o.position.y-=.06;return}
+    if(!o.userData.own){o.geometry=o.geometry.clone();o.userData.own=1}
+    const pa=o.geometry.attributes.position,mi=m.clone().invert();let ch=false;
+    for(let i=0;i<pa.count;i++){_dP.fromBufferAttribute(pa,i).applyMatrix4(m);const d=Math.hypot(_dP.x-lp.x,(_dP.y-lp.y)*.6,_dP.z-lp.z);if(d>R)continue;const f=(1-d/R);const k=pw*f*f;
+      _dP.x+=nx*k;_dP.z+=nz*k;_dP.y-=k*.25*(.5+.5*Math.sin(_dP.x*13.1+_dP.z*7.3));_dP.applyMatrix4(mi);pa.setXYZ(i,_dP.x,_dP.y,_dP.z);ch=true}
+    if(ch){pa.needsUpdate=true;o.geometry.computeVertexNormals()}})}
+function gunFxTick(dt){aimTick(dt);dieTick(dt);pfxTick(dt);rocketTick(dt);boomTick(dt);carSmokeTick(dt);
   const u=P.g&&P.g.userData;if(u&&u.gun)gunFor(u,S.wcur||'pistol')}

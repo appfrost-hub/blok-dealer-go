@@ -53,4 +53,4 @@ function skTick(dt){if(!SK.mesh)skInit();const c=P.car,d=SK.dm;
   for(let i=0;i<50;i++){const p=SK.sm[i];p.t+=dt;const k=p.t/1.1;if(k>=1){d.scale.set(0,0,0)}else{p.x+=p.vx*dt;p.z+=p.vz*dt;p.y+=dt*.9;const s=.6+k*2.2;d.scale.set(s*(1-k*.6),s*(1-k*.6),s*(1-k*.6))}d.position.set(p.x,p.y,p.z);d.rotation.set(0,0,0);d.updateMatrix();SK.smoke.setMatrixAt(i,d.matrix)}
   SK.smoke.instanceMatrix.needsUpdate=true;
   // camera: iets wijder bij snelheid en mini-turbo
-  const base=LW()<LH()?64:50,want=base+(c?Math.min(8,Math.abs(c.speed)*.25)+(c.boost>0?6:0):0);if(Math.abs(cam.fov-want)>.05){cam.fov+=(want-cam.fov)*Math.min(1,dt*3);cam.updateProjectionMatrix()}}
+  const base=LW()<LH()?64:50;let want=base+(c?Math.min(8,Math.abs(c.speed)*.25)+(c.boost>0?6:0):0);if(AIM.z>0)want=want*(1-AIM.z)+(base*.8*(1-AIM.sc)+11*AIM.sc)*AIM.z;if(Math.abs(cam.fov-want)>.05){cam.fov+=(want-cam.fov)*Math.min(1,dt*(AIM.z>0?12:3));cam.updateProjectionMatrix()}}

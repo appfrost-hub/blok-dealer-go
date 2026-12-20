@@ -406,8 +406,16 @@ const CHR={ok:false,tpl:{},clips:null,mat:null,n:0,face:{},fm:null,fg:null};
 function chLoad(){if(!THREE.GLTFLoader||!THREE.SkeletonUtils||!window.MeshoptDecoder)return Promise.resolve();
   const L=new THREE.GLTFLoader();L.setMeshoptDecoder(MeshoptDecoder);
   return Promise.all(CHN.map(n=>L.loadAsync('chars/'+n+'.glb').then(g=>{CHR.tpl[n]=g.scene;if(g.animations.length)CHR.clips=g.animations})))
-    .then(()=>{CHR.mat=new THREE.MeshLambertMaterial({vertexColors:true});CHR.ok=!!CHR.clips;try{faceInit()}catch(e){console.warn('gezichten',e)}}).catch(e=>{console.warn('personages niet geladen',e);CHR.ok=false})}
+    .then(()=>{CHR.mat=new THREE.MeshLambertMaterial({vertexColors:true});CHR.ok=!!CHR.clips;if(CHR.ok)chSplit();try{faceInit()}catch(e){console.warn('gezichten',e)}}).catch(e=>{console.warn('personages niet geladen',e);CHR.ok=false})}
 const _chc=new THREE.Color();
+// losse helften van animaties: benen (lopen) en bovenlijf (richten, slaan, geraakt) apart, zodat je kan lopen en schieten tegelijk
+const UPB=/^(Head|Neck|Torso|Shoulder|UpperArm|LowerArm|Fist)/;
+function chSplit(){// het bot heet 'Body_1' (de mesh heet ook 'Body'): sporen naar het bot laten wijzen, anders valt niemand echt neer
+  for(const c of CHR.clips)for(const t of c.tracks)if(t.name.startsWith('Body.'))t.name='Body_1.'+t.name.slice(5);
+  const part=(n,nm,up)=>{const s=CHR.clips.find(c=>c.name===n);if(!s)return;const c=s.clone();c.name=nm;c.tracks=c.tracks.filter(t=>UPB.test(t.name.split('.')[0])===up);CHR.clips.push(c)};
+  part('Walk','WalkL',false);part('Run','RunL',false);part('Shoot_OneHanded','ShootU',true);part('Punch','PunchU',true);part('RecieveHit','HitU',true)}
+const _twQ=new THREE.Quaternion(),_twQ2=new THREE.Quaternion(),_twV=new THREE.Vector3();
+function boneYaw(b,ang){if(!b||!b.parent)return;b.parent.getWorldQuaternion(_twQ);_twV.set(0,1,0).applyQuaternion(_twQ.invert());_twQ2.setFromAxisAngle(_twV,ang);b.quaternion.premultiply(_twQ2)}
 
 // ---------- gezichten: ogen, wenkbrauwen en mond als klein plaatje op het hoofd (1 vlakje per persoon), met uitdrukkingen
 // 0 gewoon, 1 knipperen, 2 blij, 3 bang, 4 kwaad, 5 dood, 6 pijn
@@ -448,25 +456,40 @@ function chMake(g,name,col){const s=THREE.SkeletonUtils.clone(CHR.tpl[name]);let
     recolor(k,v){u.col[k]=v;chColors(sk.geometry,src,u.col)}});
   chState(u,'Idle',0);mx.update(Math.random()*2);return u}
 function chState(u,st,fade=.18,ts=1){const a=u.acts[st]||u.acts.Idle;if(u.cur===a){a.timeScale=ts;return}
-  if(st==='Death'||st==='Jump'){a.setLoop(THREE.LoopOnce,1);a.clampWhenFinished=true}
-  a.reset();a.timeScale=ts;a.play();if(u.cur)u.cur.crossFadeTo(a,fade,false);u.cur=a}
+  if(st==='Death'||st==='Jump'||st==='Punch'){a.setLoop(THREE.LoopOnce,1);a.clampWhenFinished=true}
+  const fam=n=>n&&n.replace(/L$/,''),prev=u.cur,same=prev&&fam(u.curN)===fam(st)&&st!==u.curN;
+  a.reset();a.timeScale=ts;if(same){a.time=prev.time;fade=.08}a.play();if(prev)prev.crossFadeTo(a,fade,false);u.cur=a;u.curN=st}
+// bovenlijf-laag (richten / slaan / geraakt) bovenop de benen
+function chOv(u,nm,ts=1){const a=nm?u.acts[nm]:null;if(u.ov===a){if(a){a.timeScale=ts;if(nm==='PunchU'&&u.ovN!==u.punchN){a.reset();a.play();u.ovN=u.punchN}}return}
+  if(u.ov)u.ov.fadeOut(.12);if(a){if(nm!=='ShootU'){a.setLoop(THREE.LoopOnce,1);a.clampWhenFinished=true}a.reset();a.timeScale=ts;a.setEffectiveWeight(1);a.fadeIn(.1);a.play();u.ovN=u.punchN}u.ov=a}
 function chAnim(g,u,t,mv,sp,aim){let dt=u.lt===undefined?0:t-u.lt;u.lt=t;if(dt<0||dt>.25)dt=.016;
   // snelheid meten uit de echte verplaatsing, zodat de voeten niet over de grond glijden
   const x=g.position.x,z=g.position.z;if(u.px!==undefined&&dt>0){let v=Math.hypot(x-u.px,z-u.pz)/dt;if(v>30)v=u.v||0;u.v=(u.v||0)+(v-(u.v||0))*Math.min(1,dt*9)}u.px=x;u.pz=z;
-  const sc=g.scale.x||1,V=u.v||0,rel=V/sc;let st='Idle',ts=1;
-  if(u.ride)st='SitDown';else if(g===P.g&&P.jy>0)st='Jump';else if(u.dead)st='Death';
-  else if(V>.35){const run=rel>2.75&&u.acts.Run;st=run?'Run':'Walk';ts=Math.max(.6,Math.min(2.4,rel/(run?CHRUN:CHWALK)))}
-  else if(aim)st='Shoot_OneHanded';
-  chState(u,st,st==='Walk'||st==='Run'?.25:.18,ts);u.acc=(u.acc||0)+dt;
+  const sc=g.scale.x||1,V=u.v||0,rel=V/sc;let st='Idle',ts=1,ov=null,ots=1;if(u.punch>0)u.punch-=dt;
+  const isP=g===P.g,strafe=isP&&typeof AIM!=='undefined'&&AIM.on&&!P.car;let tw=0;
+  if(u.ride)st='SitDown';else if(isP&&P.jy>0)st='Jump';else if(u.dead)st='Death';
+  else{const pun=u.punch>0&&u.acts.PunchU,hit=!pun&&u.hurt>0&&u.acts.HitU;
+    if(V>.35){const run=rel>2.75&&u.acts.Run&&!strafe;let r=rel/(run?CHRUN:CHWALK);
+      if(strafe&&P.md!==undefined){let d=((P.md-P.a)%6.2832+9.4248)%6.2832-3.1416;if(Math.abs(d)>1.9){r=-r;d=((d+Math.PI)%6.2832+9.4248)%6.2832-3.1416}tw=Math.max(-1.1,Math.min(1.1,d))}
+      ts=Math.sign(r)*Math.max(.6,Math.min(2.4,Math.abs(r)));
+      ov=pun?'PunchU':(aim||strafe)?'ShootU':hit?'HitU':null;st=(run?'Run':'Walk')+(ov?'L':'');
+      if(ov==='PunchU')ots=2.2;if(ov==='HitU')ots=1.6}
+    else if(pun){st='Punch';ts=2.2;if(u.pnS!==u.punchN&&u.cur===u.acts.Punch){u.cur.reset();u.cur.play()}u.pnS=u.punchN}
+    else if(aim||strafe)st='Shoot_OneHanded';
+    else if(hit){st='Idle';ov='HitU';ots=1.6}}
+  chState(u,st,st==='Walk'||st==='Run'?.25:.15,ts);if(u.acts.ShootU)chOv(u,ov,ots);u.acc=(u.acc||0)+dt;
   const far=g!==P.g&&(Math.abs(x-P.x)+Math.abs(z-P.z))>70;
-  if(u.face&&!far){u.bl-=dt;if(u.hurt>0)u.hurt-=dt;let k=u.dead?5:u.hurt>0?6:u.mood||0;if(g===P.g)k=u.dead?5:aim?4:P.hp<30?6:0;if((k===0||k===4||k===2)&&u.bl<.13){k=1;if(u.bl<0)u.bl=2+Math.random()*4}const m=CHR.fm[k];if(u.face.material!==m)u.face.material=m}
+  if(u.face&&!far){u.bl-=dt;if(u.hurt>0)u.hurt-=dt;let k=u.dead?5:u.hurt>0?6:u.mood||0;if(g===P.g)k=u.dead?5:aim||strafe?4:P.hp<30?6:0;if((k===0||k===4||k===2)&&u.bl<.13){k=1;if(u.bl<0)u.bl=2+Math.random()*4}const m=CHR.fm[k];if(u.face.material!==m)u.face.material=m}
+  else if(u.hurt>0)u.hurt-=dt;
   if(far&&u.acc<.1)return;
-  u.mx.update(u.acc);u.acc=0}
+  u.mx.update(u.acc);u.acc=0;
+  // benen draaien naar de looprichting, bovenlijf blijft naar het doel kijken
+  u.tw=(u.tw||0)+(tw-(u.tw||0))*Math.min(1,dt*10);if(Math.abs(u.tw)>.01){boneYaw(u.bones.Hips,-u.tw);boneYaw(u.bones.Torso,u.tw)}}
 function chHat(u,mesh,y=0){const h=u.bones.Head;if(!h)return;const k=new THREE.Vector3();u.body.updateMatrixWorld(true);h.getWorldScale(k);mesh.scale.divide(k);mesh.position.divideScalar(k.y);mesh.position.y+=y/k.y;h.add(mesh)}
 function chGun(u){const f=u.bones.FistR;const gun=new THREE.Object3D();if(!f){u.aR.add(gun);u.gun=gun;gunFor(u,'pistol');return gun}
   const k=new THREE.Vector3();u.body.updateMatrixWorld(true);f.getWorldScale(k);gun.scale.set(1/k.x,1/k.y,1/k.z);if(CHR.gunQ){gun.quaternion.copy(CHR.gunQ);gun.position.set(0,0,0)}else gun.position.set(0,.05/k.y,.12/k.z);f.add(gun);u.gun=gun;gunFor(u,'pistol');return gun}
 // mensengrootte: model is 2 eenheden hoog -> x0,92 = ongeveer 1,85 m (auto's zijn ±4,3 m lang)
-const HUMS=.92,CHWALK=1.9,CHRUN=3.4;
+const HUMS=.87,CHWALK=1.9,CHRUN=3.4;
 function humanCH(o){const g=new THREE.Group(),cop=!!o.cop,ty=o.type||'norm',sk=o.skin||pick(SKIN);
   let sh=o.shirt||pick(CIVC),pa=o.pants||pick(['#2a2030','#2b3550','#3a3a42','#4a4038','#1e2a3a','#5a4a3a','#2a3a2a']);
   const fem=ty==='hijab'||(Math.random()<.45&&!cop&&ty!=='biz'),hairC=ty==='old'?pick(['#d8d8d8','#b8b8b8','#f0f0f0']):pick(HAIR);
@@ -835,7 +858,7 @@ function sndTick(dt){
 function zoneAt(x,z){const mx=M.markt[0]/10,mz=M.markt[1]/10,dx=x-mx,dz=z-mz;if(Math.hypot(dx,dz)<170)return'centrum';return Math.abs(dz)>Math.abs(dx)?(dz<0?'noord':'zuid'):(dx>0?'oost':'west')}
 
 // ================= wapens en schieten
-function wpnUi(){const w=S.wcur&&wstat(S.wcur);$('bF').style.display=w?'block':'none';$('wpn').style.display=w?'flex':'none';if(w)$('wpn').textContent=`${w.n} · ${S.weapons[S.wcur]} kogels`}
+function wpnUi(){const w=S.wcur&&wstat(S.wcur);const bf=$('bF');bf.style.display='block';const ic=w?'x':'f';if(bf.dataset.ic!==ic){bf.dataset.ic=ic;bf.innerHTML=w?'<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4"><circle cx="12" cy="12" r="7"/><path d="M12 1v6M12 17v6M1 12h6M17 12h6"/></svg>':'<span style="font-size:28px;line-height:62px">👊</span>'}$('wpn').style.display=w?'flex':'none';if(w)$('wpn').textContent=`${w.n} · ${S.weapons[S.wcur]} kogels`}
 function cycleW(){const ids=Object.keys(S.weapons);if(!ids.length)return;S.wcur=ids[(ids.indexOf(S.wcur)+1)%ids.length];save();wpnUi()}
 let dealt=0,grace=0;
 const suspicious=()=>grace<=0&&S.tut>=5&&(grams()>0||dealt>0)||Object.keys(S.weapons).length>0||heat>0||(P.car&&P.car.stolen);
@@ -861,23 +884,26 @@ function fire(){
   if(busy||P.car||P.fireT>0)return;if(!S.wcur)return owPunch();const w=wstat(S.wcur);
   if(!(S.weapons[S.wcur]>0)){FX.empty();toast('Geen kogels meer. Koop er bij de garage.',true);P.fireT=.5;return}
   S.weapons[S.wcur]--;P.fireT=w.rate;P.aimT=.5;wpnUi();save();
-  let tgt=null,bd=1e9;const bz=S.wcur==='bazooka';
-  for(const c of [...cops,...OWE]){if(c.mode==='dead')continue;if(!c.enemy&&OWE.length&&!WANT.on)continue;const d=Math.hypot(c.x-P.x,c.z-P.z);if(d>w.range)continue;let da=Math.abs(((Math.atan2(c.z-P.z,c.x-P.x)-P.a)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI);const sc=d+da*12;if((da<1.2||d<8)&&sc<bd&&los(P.x,P.z,c.x,c.z)){bd=sc;tgt=c}}
-  let civ=null;if(!tgt){for(const c of civs){if(c.dead)continue;const d=Math.hypot(c.x-P.x,c.z-P.z);if(d>w.range)continue;const da=Math.abs(((Math.atan2(c.z-P.z,c.x-P.x)-P.a)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI);const sc=d+da*12;if((da<.9||d<5)&&sc<bd&&los(P.x,P.z,c.x,c.z)){bd=sc;civ=c}}if(civ)tgt=civ}
-  if(tgt)P.a=Math.atan2(tgt.z-P.z,tgt.x-P.x);
+  let tgt=null,bd=1e9;const bz=S.wcur==='bazooka';let civ=null;
+  if(AIM.on){P.a=camYaw;const pk=aimPick(w.range);if(pk){if(pk.kind==='civ')civ=pk.e;else tgt=pk.e}if(civ)tgt=civ}
+  else{for(const c of [...cops,...OWE]){if(c.mode==='dead')continue;if(!c.enemy&&OWE.length&&!WANT.on)continue;const d=Math.hypot(c.x-P.x,c.z-P.z);if(d>w.range)continue;let da=Math.abs(((Math.atan2(c.z-P.z,c.x-P.x)-P.a)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI);const sc=d+da*12;if((da<1.2||d<8)&&sc<bd&&los(P.x,P.z,c.x,c.z)){bd=sc;tgt=c}}
+  if(!tgt){for(const c of civs){if(c.dead)continue;const d=Math.hypot(c.x-P.x,c.z-P.z);if(d>w.range)continue;const da=Math.abs(((Math.atan2(c.z-P.z,c.x-P.x)-P.a)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI);const sc=d+da*12;if((da<.9||d<5)&&sc<bd&&los(P.x,P.z,c.x,c.z)){bd=sc;civ=c}}if(civ)tgt=civ}
+  if(!tgt&&POL.heli&&!POL.heli.fall&&Math.hypot(POL.heli.x-P.x,POL.heli.y,POL.heli.z-P.z)<w.range+25)tgt=POL.heli}
+  if(tgt&&!AIM.on)P.a=Math.atan2(tgt.z-P.z,tgt.x-P.x);
   const ex=tgt?tgt.x:P.x+Math.cos(P.a)*w.range,ez=tgt?tgt.z:P.z+Math.sin(P.a)*w.range;
   if(bz){owRocket(tgt);scare(P.x,P.z);heat=Math.max(heat,40);if(S.weapons[S.wcur]===0)toast(`${w.n}: leeg!`,true);return}
   owShot(w,tgt,S.wcur);bang(S.wcur==='sniper'?1.3:1,S.wcur==='shotgun'?.6:S.wcur==='sniper'?.45:1);
   scare(P.x,P.z);if(!owQuietGuns())heat=Math.max(heat,20);
-  if(civ){if(Math.random()<w.acc){hitCiv(civ,w.dmg);owBlood(civ,civ.dead)}if(!owQuietGuns())alertCops(P.x,P.z,60)}
+  if(tgt&&tgt.heli){if(Math.random()<w.acc*(AIM.on?1:.8))heliHit(w.dmg,tgt.x,tgt.y,tgt.z);if(!owQuietGuns())alertCops(P.x,P.z,60)}
+  else if(civ){if(Math.random()<w.acc){hitCiv(civ,w.dmg);owBlood(civ,civ.dead)}if(!owQuietGuns())alertCops(P.x,P.z,60)}
   else if(tgt&&tgt.enemy){if(Math.random()<w.acc){tgt.hp-=w.dmg;owHitEnemy(tgt);owBlood(tgt,tgt.hp<=0)}if(!owQuietGuns())alertCops(P.x,P.z,35)}
-  else if(tgt){setChase(tgt);alertCops(P.x,P.z,60);if(Math.random()<w.acc){tgt.hp-=w.dmg;owBlood(tgt,tgt.hp<=0);if(tgt.hp<=0)killCop(tgt)}}
+  else if(tgt){setChase(tgt);alertCops(P.x,P.z,60);if(Math.random()<w.acc){tgt.hp-=w.dmg;tgt.g.userData.hurt=.5;owBlood(tgt,tgt.hp<=0);if(tgt.hp<=0)killCop(tgt)}}
   else if(!owQuietGuns())alertCops(P.x,P.z,45);
   if(S.weapons[S.wcur]===0)toast(`${w.n}: leeg!`,true);
 }
 function hitCiv(c,dmg){if(c.dead)return;c.hp=(c.hp??30)-dmg;c.g.userData.hurt=.6;c.flee=9;if(c.hp<=0)killCiv(c)}
-function killCiv(c){c.dead=1;c.flee=0;ST('civs');wanted(1);scare(c.x,c.z,30);setTimeout(()=>{scene.remove(c.g);civs=civs.filter(x=>x!==c);setTimeout(()=>{if(ready)spawnCiv()},20000)},12000)}
-function killCop(c){ST('cops');c.mode='dead';c.dead=0;c.alert.visible=false;c.rg.visible=false;setTimeout(()=>{scene.remove(c.g);scene.remove(c.rg);cops=cops.filter(x=>x!==c);setTimeout(()=>{if(ready)spawnCop(200)},25000)},4000)}
+function killCiv(c){c.dead=1;c.flee=0;owDie(c);ST('civs');wanted(1);scare(c.x,c.z,30);setTimeout(()=>{scene.remove(c.g);civs=civs.filter(x=>x!==c);setTimeout(()=>{if(ready)spawnCiv()},20000)},12000)}
+function killCop(c){ST('cops');c.mode='dead';c.dead=0;c.alert.visible=false;c.rg.visible=false;if(c.eye)c.eye.visible=false;owDie(c);setTimeout(()=>{scene.remove(c.g);scene.remove(c.rg);cops=cops.filter(x=>x!==c);setTimeout(()=>{if(ready)spawnCop(200)},25000)},14000)}
 function hurt(d){if(CH().god)return;P.hp-=d;FX.hurt();$('hit').style.boxShadow='inset 0 0 120px rgba(255,30,50,.7)';setTimeout(()=>$('hit').style.boxShadow='inset 0 0 120px rgba(255,30,50,0)',180);if(P.hp<=0)caught('dood')}
 function caught(kind){
   if(busy)return;if(owCaught(kind))return;pause();
@@ -917,7 +943,7 @@ function driveCar(dt){
   const nx=c.x+Math.cos(va)*c.speed*dt,nz=c.z+Math.sin(va)*c.speed*dt;
   owCarMove(c,K,nx,nz,dt);
   carBump(c);c.rx=c.x;c.rz=c.z;P.x=c.x;P.z=c.z;P.a=c.a;
-  if(Math.abs(c.speed)>2.5)for(const k of cops)if(k.mode!=='dead'&&!(k.hitT>0)&&Math.hypot(k.x-c.x,k.z-c.z)<2.2)owCopHit(c,k);
+  if(Math.abs(c.speed)>2.5)for(const k of cops)if(k.mode!=='dead'&&!(k.hitT>0)&&boxIn(c,k.x,k.z,.45))owCopHit(c,k);
   if(Math.abs(c.speed)>4&&!onAsph(c.x,c.z))scare(c.x,c.z,10);
 }
 
@@ -936,21 +962,27 @@ function carTraffic(dt){
     carDrive(c,dt,false);c.rx=c.x;c.rz=c.z;
   }
 }
-function carBump(c){
-  const A=carPts(c);
-  for(const o of cars){if(o===c)continue;const B=carPts(o);let hit=null;
-    for(const a of A)for(const b of B){const dx=a[0]-b[0],dz=a[1]-b[1],d=Math.hypot(dx,dz);if(d<2.4&&(!hit||d<hit.d))hit={d,dx,dz}}
-    if(!hit)continue;
-    const n=hit.d||1,push=(2.4-hit.d)/n;c.x+=hit.dx*push*.6;c.z+=hit.dz*push*.6;
-    if(Math.abs(c.speed)>7){bang(.5,.35);toast('Boem!',true);o.bumpT=2.5;if(o.driver)heat=Math.max(heat,5)}
-    c.speed*=-.25;
-    if(!o.driver||o.bumpT>0){const ox=(o.rx??o.x)-hit.dx*push*.3,oz=(o.rz??o.z)-hit.dz*push*.3;if(!blocked(ox,oz,1.2)){o.x+=ox-(o.rx??o.x);o.z+=oz-(o.rz??o.z);o.rx=ox;o.rz=oz}}
+// echte rechthoek per voertuig (SAT): botst pas als de carrosserieen elkaar raken
+function carHalf(c){const K=vkOf(c);return K.two?[.42,1.0]:c.kind==='van'||c.kind==='bus'?[1.05,2.6]:[.95,2.18]}
+function obbHit(ax,az,aa,ah,bx,bz,ba,bh){const ua=[Math.cos(aa),Math.sin(aa)],va=[-ua[1],ua[0]],ub=[Math.cos(ba),Math.sin(ba)],vb=[-ub[1],ub[0]],dx=bx-ax,dz=bz-az;let best=null;
+  for(const n of [ua,va,ub,vb]){const ra=ah[1]*Math.abs(ua[0]*n[0]+ua[1]*n[1])+ah[0]*Math.abs(va[0]*n[0]+va[1]*n[1]),rb=bh[1]*Math.abs(ub[0]*n[0]+ub[1]*n[1])+bh[0]*Math.abs(vb[0]*n[0]+vb[1]*n[1]),d=dx*n[0]+dz*n[1],o=ra+rb-Math.abs(d);if(o<=0)return null;if(!best||o<best.o)best={o,nx:d<0?n[0]:-n[0],nz:d<0?n[1]:-n[1]}}
+  return best}
+function carBump(c){const hc=carHalf(c);
+  for(const o of cars){if(o===c)continue;const ox0=o.rx??o.x,oz0=o.rz??o.z;if(Math.abs(ox0-c.x)>6||Math.abs(oz0-c.z)>6)continue;
+    const hit=obbHit(c.x,c.z,c.a,hc,ox0,oz0,o.a,carHalf(o));if(!hit)continue;
+    // hit.nx/nz wijst van o naar c
+    c.x+=hit.nx*hit.o*.65;c.z+=hit.nz*hit.o*.65;
+    const sp=Math.abs(c.speed),fw=Math.cos(c.va??c.a)*hit.nx+Math.sin(c.va??c.a)*hit.nz;
+    if(sp>7){bang(.5,.35);toast('Boem!',true);o.bumpT=2.5;if(o.driver)heat=Math.max(heat,5)}
+    if(sp>4&&typeof owCarImpact==='function'&&!(c.impT>0)){c.impT=.5;const px=c.x-hit.nx*hc[0],pz=c.z-hit.nz*hc[0];owCarImpact(c,sp,false,px,pz);owCarImpact(o,sp*.9,false,px,pz)}
+    if(fw<-.3)c.speed*=-.25;else c.speed*=.85;
+    if(!o.driver||o.bumpT>0){const ox=ox0-hit.nx*hit.o*.4,oz=oz0-hit.nz*hit.o*.4;if(!blocked(ox,oz,1.2)){o.x+=ox-ox0;o.z+=oz-oz0;o.rx=ox;o.rz=oz}}
   }
-}
+  if(c.impT>0)c.impT-=1/60}
 // ================= interactie
 function nearestAct(){
   let best=null,bd=3;const chk=(k,e,x,z,r=3)=>{const d=Math.hypot(x-P.x,z-P.z);if(d<r&&d<bd+ (k==='car'?0:.01)){bd=d;best={k,e}}};
-  if(P.in){const R=ROOMS[P.in];if(!R)return null;chk('counter',R,R.counter.x,R.counter.z,3.3);chk('leave',R,R.door.x,R.door.z,2);owNear(chk,true);return best}
+  if(P.in){const R=ROOMS[P.in];if(!R)return null;chk('counter',R,R.counter.x,R.counter.z,3.3);chk('leave',R,R.door.x,R.door.z,2);owNear(chk,true);if(!best)best={k:'leave',e:R};return best}
   {const o=owNear(chk,false);if(o)return o}
   if(P.car)return{k:'exit',e:P.car};
   for(const d of dealers)if(!d.flee)chk('dealer',d,d.x,d.z);
@@ -1116,11 +1148,12 @@ function update(dt,t){
   if(P.car){const ox=P.x,oz=P.z;driveCar(dt);ST('drive',Math.hypot(P.x-ox,P.z-oz))}
   else{
     const m=Math.min(1,Math.hypot(inp.x,inp.y));P.mv=m>.1;
-    const run=sprint&&P.st>0&&P.mv;P.run=run;P.st=Math.max(0,Math.min(100,P.st+(run?-17/(1+.12*S.up.stam):20)*dt));
-    const tsp=P.mv?(run?8:m<.6?1.9:4.4*m)*(high?high.e.sp:1)*(1+.05*S.up.walk)*chSp():0,ox=P.x,oz=P.z;
+    const run=sprint&&P.st>0&&P.mv&&!AIM.on;P.run=run;P.st=Math.max(0,Math.min(100,P.st+(run?-17/(1+.12*S.up.stam):20)*dt));
+    const tsp=P.mv?(AIM.on?Math.min(2.3,1.2+m*1.3):run?8:m<.6?1.9:4.4*m)*(high?high.e.sp:1)*(1+.05*S.up.walk)*chSp():0,ox=P.x,oz=P.z;
     P.vs=(P.vs||0)+(tsp-(P.vs||0))*Math.min(1,dt*(tsp>(P.vs||0)?7:12));if(P.vs<.05&&!P.mv)P.vs=0;const sp=P.vs*dt;
     if(P.mv){const fx=Math.cos(camYaw),fz=Math.sin(camYaw),mx=fx*(-inp.y)-fz*inp.x,mz=fz*(-inp.y)+fx*inp.x;P.md=Math.atan2(mz,mx)}
-    if(sp>0&&P.md!==undefined){const da=((P.md-P.a)%6.2832+9.4248)%6.2832-3.1416;P.a+=da*Math.min(1,dt*(P.vs>5?9:14));const mx=Math.cos(P.md),mz=Math.sin(P.md),m=1;const nx=P.x+mx/m*sp,nz=P.z+mz/m*sp;const stk=carAt(P.x,P.z)&&!blocked(P.x,P.z,.45);if(stk||!blocked(nx,P.z,.45)&&!carAt(nx,P.z))P.x=nx;if(stk||!blocked(P.x,nz,.45)&&!carAt(P.x,nz))P.z=nz}
+    if(AIM.on){const da=((camYaw-P.a)%6.2832+9.4248)%6.2832-3.1416;P.a+=da*Math.min(1,dt*18)}
+    if(sp>0&&P.md!==undefined){const da=AIM.on?0:((P.md-P.a)%6.2832+9.4248)%6.2832-3.1416;P.a+=da*Math.min(1,dt*(P.vs>5?9:14));const mx=Math.cos(P.md),mz=Math.sin(P.md),m=1;const nx=P.x+mx/m*sp,nz=P.z+mz/m*sp;const stk=carAt(P.x,P.z)&&!blocked(P.x,P.z,.45);if(stk||!blocked(nx,P.z,.45)&&!carAt(nx,P.z))P.x=nx;if(stk||!blocked(P.x,nz,.45)&&!carAt(P.x,nz))P.z=nz}
     for(const [k,o] of [['keb',keb],['gar',gar],['shop',shop],...Object.entries(ROOMPOS)]){if(!o)continue;const d=Math.hypot(o.x-P.x,o.z-P.z);if(d<2.1&&P.mv&&P.reArm!==false){enterRoom(k);break}}{let mn=1e9;for(const o of [keb,gar,shop,...Object.values(ROOMPOS)])if(o)mn=Math.min(mn,Math.hypot(o.x-P.x,o.z-P.z));if(mn>3.8)P.reArm=true}
     const dd=Math.hypot(P.x-ox,P.z-oz);ST('walk',dd);if(S.tut===0){tutN+=dd;if(tutN>12)tutNext(0)}
   }
@@ -1151,7 +1184,8 @@ function update(dt,t){
     }
     else{
       const sees=d<COPR*2.2&&los(c.x,c.z,tx,tz);
-      if(d>2)toward(c,tx,tz,P.car?6:5.3,dt);c.mv=d>2;c.a=Math.atan2(tz-c.z,tx-c.x);
+      if(c.far===undefined){c.far=Math.random()<.4;c.keep=rnd(11,18)}const hold=c.far&&!P.car&&sees&&d<c.keep;
+      if(d>2&&!hold)toward(c,tx,tz,P.car?6:5.3,dt);else if(hold&&d<c.keep-5)toward(c,c.x-(tx-c.x),c.z-(tz-c.z),2,dt);c.mv=(d>2&&!hold)||(hold&&d<c.keep-5);c.a=Math.atan2(tz-c.z,tx-c.x);
       if(owCopMelee(c,d,dt))return;
       c.cool-=dt;if(sees&&d<20&&c.cool<=0){c.cool=rnd(.9,1.6);tracer(c.x,c.z,tx+rnd(-1,1),tz+rnd(-1,1),0x8ab4ff);bang(.45,.8);if(Math.random()<(P.car?.25:.42))hurt(rnd(8,13));if(P.hp<=0)return}
       if(sees)c.lost=0;else c.lost+=dt;if(d>60)c.lost+=dt;
@@ -1510,7 +1544,8 @@ function sndPop(){let el=$('sndPop');if(!el){el=document.createElement('div');el
 function stroll(e,gr,sp,dt,edge){walk(e,gr,sp,dt);const r=e.w&&gr.roads[e.w.r],off=r&&r.c?AH(r.w)+(edge?(WIDE(r.w)?.58:-.75):(WIDE(r.w)?1.85:.95)):0;
   if(!e.sd)e.sd=Math.random()<.5?1:-1;let tx=-Math.sin(e.a)*off*e.sd,tz=Math.cos(e.a)*off*e.sd;if(e.ox!==undefined&&off&&Math.hypot(tx-e.ox,tz-e.oz)>Math.hypot(tx+e.ox,tz+e.oz)){e.sd=-e.sd;tx=-tx;tz=-tz}if(e.ox===undefined){e.ox=tx;e.oz=tz}else{const k=Math.min(1,dt*3);e.ox+=(tx-e.ox)*k;e.oz+=(tz-e.oz)*k}}
 function unOff(e){if(e.ox){e.x+=e.ox;e.z+=e.oz}e.ox=0;e.oz=0}
-function carAt(x,z,r=.45){for(const c of cars){if(c===P.car)continue;const cx=c.rx??c.x,cz=c.rz??c.z;if(Math.abs(cx-x)>4||Math.abs(cz-z)>4)continue;const ca=Math.cos(c.a),sa=Math.sin(c.a),dx=x-cx,dz=z-cz,f=Math.max(-1.5,Math.min(1.5,dx*ca+dz*sa));if(Math.hypot(dx-ca*f,dz-sa*f)<1.17+r)return true}return false}
+function boxIn(c,x,z,r){const h=carHalf(c),ca=Math.cos(c.a),sa=Math.sin(c.a),dx=x-c.x,dz=z-c.z;return Math.abs(dx*ca+dz*sa)<h[1]+r&&Math.abs(-dx*sa+dz*ca)<h[0]+r}
+function carAt(x,z,r=.45){for(const c of cars){if(c===P.car)continue;const cx=c.rx??c.x,cz=c.rz??c.z;if(Math.abs(cx-x)>4||Math.abs(cz-z)>4)continue;const h=carHalf(c),ca=Math.cos(c.a),sa=Math.sin(c.a),dx=x-cx,dz=z-cz;if(Math.abs(dx*ca+dz*sa)<h[1]+r*.8&&Math.abs(-dx*sa+dz*ca)<h[0]+r*.8)return true}return false}
 const laneOf=c=>{const r=c.w&&CG.roads[c.w.r];return r?LANEO(r.w):1.4};
 function streetProps(m,dmy){
   const T={bench:[],bin:[],plant:[],rack:[],sign:[],awn:[],win:[],zebra:[],stop:[]},AC=['#c03040','#2a6a4a','#d88a2a','#2a4a8a','#7a3a7a','#c8b040','#e05a8a'];
@@ -1606,14 +1641,15 @@ function camUpdate(dt,t){
   if(owCam(dt,t))return;
   camG+=(gy(P.x,P.z)-camG)*Math.min(1,dt*6);
   const car=P.car,head=car?(car.speed>3&&car.va!==undefined?car.va+(((car.a-car.va)%6.2832+9.4248)%6.2832-3.1416)*.35:car.a):P.a;let d=((head-camYaw)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI;
-  let rate=car?(Math.abs(car.speed)>1?2.6:.6):(P.mv?3.2:.35);
+  let rate=car?(Math.abs(car.speed)>1?2.6:.6):(P.mv?3.2:.35);if(AIM.z>0)rate=0;if(P.in){rate=0;camYaw=-Math.PI/2}
   camYaw+=d*Math.min(1,rate*dt*owCamFollow(dt));
-  const want=car?16:P.in?6.2:9.2,h=(car?7.6:P.in?6.4:4.6)+owCamPitch(),fx=Math.cos(camYaw),fz=Math.sin(camYaw);
-  const bt=camBlock(P.x,P.z,P.x-fx*want,P.z-fz*want,h),D=Math.max(car?8:P.in?6.5:4.4,want*bt-.4);
+  const az=AIM.z,sz=AIM.sc,fx=Math.cos(camYaw),fz=Math.sin(camYaw),rx=-fz,rz=fx,sd=(.95*az)*(1-sz);
+  const want=(car?16:P.in?6.2:9.2)*(1-az)+(3.3*(1-sz)+.05*sz)*az,h=((car?7.6:P.in?6.4:4.6)+owCamPitch())*(1-az)+(2.0-AIM.pitch*.9*(1-sz)-.38*sz)*az;
+  const bt=camBlock(P.x,P.z,P.x-fx*want,P.z-fz*want,h),D=Math.max((car?8:P.in?6.5:4.4)*(1-az)+.05*az,want*bt-.4*(1-az));
   camD+=(D-camD)*Math.min(1,dt*(D<camD?16:2.2));
   const k=camD/want,y=h+(1-k)*2.5+camG;camH+=(y-camH)*Math.min(1,dt*8);
-  cam.position.set(P.x-fx*camD,camH,P.z-fz*camD);
-  const lk=car?6:P.in?2.6:3.2;cam.lookAt(P.x+fx*lk,(car?1.4:P.in?.9:1.3)+camG,P.z+fz*lk);
+  const shk=camShake*(OWS.shake===0?0:1);cam.position.set(P.x-fx*camD+rx*sd+(Math.random()-.5)*shk*.5,camH+(Math.random()-.5)*shk*.4,P.z-fz*camD+rz*sd+(Math.random()-.5)*shk*.5);
+  const lk=(car?6:P.in?2.6:3.2)*(1-az)+20*az,ly=((car?1.4:P.in?.9:1.3)+camG)*(1-az)+(camH+Math.tan(AIM.pitch)*20)*az;cam.lookAt(P.x+fx*lk+rx*sd,ly,P.z+fz*lk+rz*sd);
   if(WTEX){WTEX.offset.x=t*.012;WTEX.offset.y=t*.007}
   if(sky)sky.position.copy(cam.position);CUT.uP.value.set(P.x,1.6,P.z);CUT.uC.value.copy(cam.position);
 }
@@ -1722,7 +1758,7 @@ function withSeed(seed,fn){const o=Math.random;Math.random=rng32(seed);try{retur
 function owDef(){return{v:1,day:1,hour:16.5,wx:'clear',wxT:3,done:{},f:{},pos:null,cloth:{},owned:{},vup:{},props:{},col:{fv:{},gr:{},bv:{}},clues:{},msgs:[],gram:[],wijk:{},kassa:0,payDay:1,bench:0,ending:null,best:{},hint:0,ride:'brommer',started:false,playT:0,news:0}}
 function owState(){if(!S.ow||typeof S.ow!=='object')S.ow=owDef();const d=owDef();for(const k in d)if(S.ow[k]===undefined)S.ow[k]=d[k];return S.ow}
 function owBeforeSave(){const o=owState();if(ready&&!P.in&&!P.car&&!MS.id)o.pos=[Math.round(P.x*10)/10,Math.round(P.z*10)/10]}
-const OWS={q:'auto',sub:1,vox:1,wx:1,spd:1,shake:1,vd:1.5,csens:1,cinv:0,crec:1};try{Object.assign(OWS,JSON.parse(localStorage.getItem('geelow_set')||'{}'))}catch(e){}
+const OWS={q:'auto',sub:1,vox:1,wx:1,spd:1,shake:1,vd:1.5,csens:1,cinv:0,crec:1,asens:.8,csm:1,aa:1};try{Object.assign(OWS,JSON.parse(localStorage.getItem('geelow_set')||'{}'))}catch(e){}
 function owSetSave(){try{localStorage.setItem('geelow_set',JSON.stringify(OWS))}catch(e){}owQuality()}
 const MOB=(matchMedia&&matchMedia('(pointer:coarse)').matches)||/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
 const DYN={pr:1,max:1,min:.55,acc:0,n:0,fast:0,t0:performance.now()};
@@ -1927,20 +1963,26 @@ function vehOwnedFix(){for(const c of cars)if((c.owned||c.misV)&&c!==P.car){c.dr
 const OWE=[];
 function spawnEnemy(p,o={}){const q=L(p);const g=human({shirt:o.shirt||pick(['#2a2a32','#3a2a2a','#1e2a3a','#4a1e2a']),skin:o.skin||pick(SKIN),cap:o.cap??1,capCol:o.capCol||'#111',gun:o.gun!==false?1:0,pants:'#18161c'});
   g.add(bubble(o.boss?'#ff4a5e':'#ff8a3a',o.boss?'☠':'✖'));const e={x:q.x,z:q.z,a:0,hp:o.hp||60,max:o.hp||60,enemy:1,g,mode:'idle',cool:rnd(1,2),aggro:o.aggro||26,name:o.name||'Bendelid',boss:!!o.boss,acc:o.acc||.28,dmg:o.dmg||7,sp:o.sp||4.4,keep:o.keep||10,ph:rnd(0,6),melee:!!o.melee,flee:0,unarmed:o.gun===false};OWE.push(e);return e}
-function killEnemy(e){e.mode='dead';e.dead=0;ST('enemies');setTimeout(()=>{scene.remove(e.g);const i=OWE.indexOf(e);if(i>=0)OWE.splice(i,1)},2600)}
-function owHitEnemy(e){if(e.hp<=0&&e.mode!=='dead')killEnemy(e);else if(e.mode==='idle')e.mode='attack';FX.hurt&&tone&&AC&&tone(now(),300,.06,'square',.05,SFX)}
-function owPunch(){if(P.car)return;P.fireT=.45;P.aimT=.3;let tgt=null,bd=2.4;for(const e of [...OWE,...cops,...civs,...dealers,...klanten]){if(e.mode==='dead')continue;const d=Math.hypot(e.x-P.x,e.z-P.z);if(d<bd){bd=d;tgt=e}}
-  if(AC)nz(now(),.08,'lowpass',700,.5,SFX);if(!tgt)return;P.a=Math.atan2(tgt.z-P.z,tgt.x-P.x);
-  if(tgt.enemy){tgt.hp-=22;owHitEnemy(tgt);tgt.x+=Math.cos(P.a)*.6;tgt.z+=Math.sin(P.a)*.6}
-  else if(cops.includes(tgt)){setChase(tgt);wanted(1);toast('Een agent slaan... slim.',true)}
-  else{tgt.flee=6;heat=Math.max(heat,6);if(Math.random()<.4)toast(pick(['"Ola! Zijt ge zot?"','"Ik bel de flikken!"','"Amai, wat een manieren."']))}}
+function killEnemy(e){e.mode='dead';e.dead=0;ST('enemies');owDie(e);setTimeout(()=>{scene.remove(e.g);const i=OWE.indexOf(e);if(i>=0)OWE.splice(i,1)},9000)}
+function owHitEnemy(e){if(e.g&&e.g.userData)e.g.userData.hurt=.5;if(e.hp<=0&&e.mode!=='dead')killEnemy(e);else if(e.mode==='idle')e.mode='attack';FX.hurt&&tone&&AC&&tone(now(),300,.06,'square',.05,SFX)}
+function owPunch(){if(P.car)return;P.fireT=.42;const u=P.g.userData;u.punch=.45;u.punchN=(u.punchN||0)+1;let tgt=null,bs=1e9;
+  for(const e of [...OWE,...cops,...civs,...dealers,...klanten]){if(e.mode==='dead'||(e.dead&&civs.includes(e)))continue;const d=Math.hypot(e.x-P.x,e.z-P.z);if(d>2.5)continue;const da=Math.abs(((Math.atan2(e.z-P.z,e.x-P.x)-P.a)%6.2832+9.4248)%6.2832-3.1416);if(da>1.4&&d>1.1)continue;const sc=d+da;if(sc<bs){bs=sc;tgt=e}}
+  if(AC)nz(now(),.07,'bandpass',900,.05,SFX);if(!tgt)return;P.a=Math.atan2(tgt.z-P.z,tgt.x-P.x);
+  // de klap komt aan als de arm gestrekt is
+  setTimeout(()=>{if(busy||Math.hypot(tgt.x-P.x,tgt.z-P.z)>2.8)return;if(AC){nz(now(),.09,'lowpass',380,.5,SFX);tone(now(),95,.08,'sine',.25,SFX)}
+    const kx=Math.cos(P.a)*.55,kz=Math.sin(P.a)*.55;if(!blocked(tgt.x+kx,tgt.z+kz,.4)){tgt.x+=kx;tgt.z+=kz}if(tgt.g&&tgt.g.userData)tgt.g.userData.hurt=.45;
+    if(typeof puff==='function')puff(tgt.x,1.45,tgt.z,['#fff3c0','#ffd27a','#ffffff'],3,1.5,.04,.25,{g:2});if(typeof camShake!=='undefined')camShake=Math.max(camShake||0,.12);
+    if(tgt.enemy){tgt.hp-=22;owHitEnemy(tgt)}
+    else if(cops.includes(tgt)){setChase(tgt);wanted(1);toast('Een agent slaan... slim.',true)}
+    else if(civs.includes(tgt)){hitCiv(tgt,11);heat=Math.max(heat,6);if(!tgt.dead&&Math.random()<.4)toast(pick(['"Ola! Zijt ge zot?"','"Ik bel de flikken!"','"Amai, wat een manieren."']))}
+    else{tgt.flee=6;heat=Math.max(heat,6)}},160)}
 function inCover(sx,sz){const a=Math.atan2(sz-P.z,sx-P.x);for(const r of [.8,1.3]){const x=P.x+Math.cos(a)*r,z=P.z+Math.sin(a)*r;if(blocked(x,z,.15)||carAt(x,z,.1))return true}return false}
 function enemyTick(dt){for(const e of OWE){if(e.mode==='dead'){e.dead+=dt;continue}const d=Math.hypot(e.x-P.x,e.z-P.z);
     if(e.mode==='idle'&&d<e.aggro&&(d<8||los(e.x,e.z,P.x,P.z)))e.mode='attack';
     if(e.mode!=='attack'){e.mv=false;continue}
     e.a=Math.atan2(P.z-e.z,P.x-e.x);const want=e.melee||e.unarmed?1.4:e.keep;
     if(d>want+2||!los(e.x,e.z,P.x,P.z)){toward(e,P.x,P.z,e.sp,dt);e.mv=true}else if(d<want-3){toward(e,e.x-(P.x-e.x),e.z-(P.z-e.z),e.sp*.6,dt);e.mv=true}else e.mv=false;
-    e.cool-=dt;if(e.cool<=0&&d<(e.melee||e.unarmed?2:30)&&los(e.x,e.z,P.x,P.z)){e.cool=e.melee||e.unarmed?1:rnd(.9,1.7);if(!(e.melee||e.unarmed)){tracer(e.x,e.z,P.x+rnd(-1,1),P.z+rnd(-1,1),0xff8a5a);bang(.35,.9)}
+    e.cool-=dt;if(e.cool<=0&&d<(e.melee||e.unarmed?2:30)&&los(e.x,e.z,P.x,P.z)){e.cool=e.melee||e.unarmed?1:rnd(.9,1.7);if(e.melee||e.unarmed){const gu=e.g.userData;gu.punch=.45;gu.punchN=(gu.punchN||0)+1;if(AC)nz(now(),.06,'lowpass',500,.25,SFX)}if(!(e.melee||e.unarmed)){tracer(e.x,e.z,P.x+rnd(-1,1),P.z+rnd(-1,1),0xff8a5a);bang(.35,.9)}
       let ch=e.acc*(P.car?.6:1)*(P.run?.7:1);if(inCover(e.x,e.z))ch*=.3;if(Math.random()<ch)hurt(e.dmg*(MS.easy?.6:1))}}}
 function enemyRender(t){for(const e of OWE){if(e.mode==='dead'){if(e.g.userData.mx){e.g.userData.dead=1;animH(e.g,t+e.ph,false)}else e.g.rotation.x=-Math.min(Math.PI/2,e.dead*4);continue}place(e.g,e.x,e.z,e.a);e.g.userData.mood=e.mode==='attack'?4:0;animH(e.g,t+e.ph,e.mv,12,e.mode==='attack'&&!e.unarmed)}}
 function clearEnemies(){for(const e of OWE.slice())scene.remove(e.g);OWE.length=0}
@@ -2145,7 +2187,7 @@ function polTick(dt,t){
   // ziet de politie je?
   let seen=false;for(const c of cops){if(c.mode!=='chase')continue;const d=Math.hypot(c.x-P.x,c.z-P.z);if(d<(OWT.fog>.5?22:40)&&los(c.x,c.z,P.x,P.z)){seen=true;break}}
   for(const c of cars)if(c.police&&c!==P.car&&Math.hypot(c.x-P.x,c.z-P.z)<(OWT.fog>.5?20:34)&&los(c.x,c.z,P.x,P.z))seen=true;
-  if(POL.heli&&!P.in&&!(BRG&&bh(P.x,P.z)<=0&&Math.hypot(P.x-BRG.cx,P.z-BRG.cz)<14))seen=true;
+  if(POL.heli&&!POL.heli.fall&&!P.in&&!(BRG&&bh(P.x,P.z)<=0&&Math.hypot(P.x-BRG.cx,P.z-BRG.cz)<14))seen=true;
   if(seen){POL.seen={x:P.x,z:P.z};POL.hide=0}else POL.hide+=dt;
   if(st>=2&&!inCircle()&&POL.hide>18+st*7){WANT.on=false;WANT.stars=0;WANT.out=0;for(const c of cops)if(c.mode==='chase'){c.mode='patrol';c.alert.visible=false;c.edge.material.color.set('#fff3a0');c.fill.material.color.set('#fff3a0');c.w=null}toast('Je bent ze kwijt. De politie stopt met zoeken.');ST('escapes');polReset();return}
   // politiewagens rijden naar waar je het laatst gezien bent
@@ -2169,8 +2211,14 @@ function polTick(dt,t){
   POL.rbT-=dt;if(st>=3&&P.car&&Math.abs(P.car.speed)>7&&POL.rbT<=0){POL.rbT=26;polRoadblock()}
   for(let i=POL.rb.length-1;i>=0;i--){const r=POL.rb[i];r.t-=dt;if(r.t<=0){r.cars.forEach(removeVeh);POL.rb.splice(i,1)}}
   // helikopter bij 5 sterren
-  if(st>=5&&!POL.heli){const g=new THREE.Group();B3(2.4,1.4,4,'#203a78',0,0,0,g);B3(.5,.5,4,'#203a78',0,.2,-3.6,g);const rot=B3(9,.08,.3,'#111',0,1,0,g);const sp=new THREE.Mesh(new THREE.ConeGeometry(6,30,20,1,true),new THREE.MeshBasicMaterial({color:'#fff8c0',transparent:true,opacity:.12,depthWrite:false,side:THREE.DoubleSide}));sp.position.y=-15;g.add(sp);scene.add(g);POL.heli={g,rot,x:P.x-60,z:P.z-60};toast('Een helikopter! Zoek dekking onder de fly-over of ga binnen.',true)}
-  if(POL.heli){const h=POL.heli;h.x+=(P.x-h.x)*Math.min(1,dt*.5);h.z+=(P.z-h.z)*Math.min(1,dt*.5);h.g.position.set(h.x,32,h.z);h.rot.rotation.y+=dt*25;if(AC&&Math.random()<dt*6)nz(now(),.06,'lowpass',180,.05,SFX)}}
+  if(POL.heliCD>0)POL.heliCD-=dt;
+  if(st>=5&&!POL.heli&&!(POL.heliCD>0)){const g=new THREE.Group();B3(2.4,1.4,4,'#203a78',0,0,0,g);B3(.5,.5,4,'#203a78',0,.2,-3.6,g);B3(1.9,.7,1.2,'#a8c0d8',0,.15,1.6,g);B3(.12,.6,.12,'#222',.8,-.9,.6,g);B3(.12,.6,.12,'#222',-.8,-.9,.6,g);B3(.1,.1,3,'#222',.8,-1.2,0,g);B3(.1,.1,3,'#222',-.8,-1.2,0,g);const rot=B3(9,.08,.3,'#111',0,1,0,g);B3(.3,9,.08,'#111',0,1,0,rot);const sp=new THREE.Mesh(new THREE.ConeGeometry(6,30,20,1,true),new THREE.MeshBasicMaterial({color:'#fff8c0',transparent:true,opacity:.12,depthWrite:false,side:THREE.DoubleSide}));sp.position.y=-15;g.add(sp);scene.add(g);POL.heli={g,rot,sp,x:P.x-60,z:P.z-60,y:26,hp:420,max:420,ang:Math.random()*6,heli:1};toast('Een helikopter! Schiet hem neer of zoek dekking.',true)}
+  if(POL.heli){const h=POL.heli;
+    if(h.fall){h.vy=(h.vy||0)-9.8*dt;h.y+=h.vy*dt;h.g.rotation.y+=dt*5;h.g.rotation.z=Math.min(.9,h.g.rotation.z+dt*.5);h.rot.rotation.y+=dt*8;if(typeof puff==='function'&&Math.random()<dt*25)puff(h.x,h.y+.5,h.z,['#2a2628','#4a4446','#ff7a2a'],1,.8,.4,1.6,{g:-1,grow:2.4});
+      if(h.y<=1.2){scene.remove(h.g);POL.heli=null;POL.heliCD=70;if(typeof owExplode==='function')owExplode(h.x,1,h.z,7,220);return}}
+    else{h.ang+=dt*.28;const tx=P.x+Math.cos(h.ang)*17,tz=P.z+Math.sin(h.ang)*17;h.x+=(tx-h.x)*Math.min(1,dt*.6);h.z+=(tz-h.z)*Math.min(1,dt*.6);h.g.rotation.y=Math.PI/2-Math.atan2(P.z-h.z,P.x-h.x);h.g.rotation.x=.12;h.rot.rotation.y+=dt*25;
+      h.sp.rotation.x=0;}
+    h.g.position.set(h.x,h.y,h.z);if(AC&&Math.random()<dt*6)nz(now(),.06,'lowpass',180,.05,SFX)}}
 // dichtste kruispunt zonder afstandsgrens
 function polNode(x,z){let b=null,bd=1e9;for(const n of NAV){const d=Math.hypot(n.x-x,n.z-z);if(d<bd){bd=d;b=n}}return b}
 function polCop(x,z,swat){spawnCop(0);const e=cops[cops.length-1];const p=freeNear(x,z);e.x=p.x;e.z=p.z;e.w=null;if(swat&&e.g.userData.recolor){e.hp=160;e.g.userData.recolor('Shirt','#1a1a1e');e.g.userData.recolor('Vest','#2a2a2e');e.g.userData.recolor('Hat','#111')}else if(swat){e.hp=160;e.g.traverse(o=>{if(o.isMesh&&o.material&&o.material.color&&o.material.color.getHexString()==='203a78')o.material=MAT('#1a1a1e')})}POL.extra.push(e);return e}
@@ -2291,15 +2339,15 @@ function titleMain(){const el=$('owTitle'),cur=slotInfo(SLOT);
 function titleSlots(nw){const el=$('owTitle');el.innerHTML=`<div><h1>${nw?'NIEUW SPEL':'BEWAARPLEKKEN'}</h1><small>${nw?'Kies een plek. Wat er al op staat wordt overschreven.':'Kies een plek om verder te spelen.'}</small></div><div class="col">${[1,2,3].map(n=>{const i=slotInfo(n);return `<button class="btn ${i?'':'ghost'}" data-sl="${n}">Plek ${n}: ${i?`dag ${i.day}, ${i.main}/17 verhaal, ${i.min} min${i.end?' ✓':''}`:'leeg'}</button>`}).join('')}<button class="btn ghost" id="tiB">Terug</button></div><small></small>`;
   el.querySelectorAll('[data-sl]').forEach(b=>b.onclick=()=>{const n=+b.dataset.sl,i=slotInfo(n);if(nw){if(i&&!confirm('Plek '+n+' overschrijven?'))return;try{localStorage.removeItem('geelow_s'+n)}catch(e){}loadSlot(n);titleGo(true)}else if(i){loadSlot(n);titleGo(false)}});$('tiB').onclick=titleMain}
 function titleGo(nw){TITLE.on=false;$('owTitle').classList.remove('on');document.body.classList.remove('owT');SAVEOK=true;
-  if(nw){S.ow=owDef();S.tut=99;S.coins=20;const q=freeNear(LOC.stationsplein.x,LOC.stationsplein.z,1);P.x=q.x;P.z=q.z}else if(S.ow.pos){const q=freeNear(S.ow.pos[0],S.ow.pos[1]);P.x=q.x;P.z=q.z}
+  if(nw){S.ow=owDef();S.tut=99;S.coins=20;const f=LOC.frituur,q=f?roadSpot(16,30,f):freeNear(LOC.stationsplein.x,LOC.stationsplein.z,1);P.x=q.x;P.z=q.z}else if(S.ow.pos){const q=freeNear(S.ow.pos[0],S.ow.pos[1]);P.x=q.x;P.z=q.z}
   scene.remove(P.g);P.g=hero();silhouette(P.g);if(P.car)leaveCar(true);owWorldSync();resume();hud();wpnUi();tutUi();camYaw=P.a||camYaw;
   if(nw)setTimeout(()=>misStart('m0'),400);else{toast('Welkom terug in Geel. Dag '+S.ow.day+'.');if(S.ow.ride&&S.ow.owned[S.ow.ride])setTimeout(()=>{if(!MS.id)callVehicle(S.ow.ride)},800)}save()}
 function helpBox(back){const el=$('owTitle').classList.contains('on')?null:1;const html=`<h2>HOE SPEEL JE?</h2><p><b>Lopen:</b> joystick links, of WASD/ZQSD. <b>Sprinten:</b> Shift of de sprintknop.</p><p><b>Actie (A):</b> praten, instappen, deuren, missies starten. Toets E of Enter.</p><p><b>Springen:</b> spatie, ✕/A of de groene springknop. <b>Schieten/slaan:</b> F. Zonder wapen sla je met je vuisten. <b>Wapen wisselen:</b> R.</p><p><b>Telefoon:</b> T of de 📱-knop: berichten, Geelgram, missies, voertuig oproepen, taxi. <b>Kaart:</b> M of tik op de minikaart. <b>Radio:</b> G in een auto. <b>Pauze:</b> Esc, P of ☰.</p><p><b>Controller (PS / Xbox):</b> linkerstick = lopen/sturen, rechterstick = camera. ✕/A = actie of springen, △/Y = in- en uitstappen, □/X of R2/RT = schieten, ○/B ingedrukt houden of L3 klikken = sprinten. In een voertuig: R2/RT gas, L2/LT rem, R1/RB of ○/B turbo, ✕/A ingedrukt houden = driften (spatie op het toetsenbord, DRIFT-knop op de gsm). Een lange drift (3 s of meer) geeft 1 respect. L1/LB = wapenwiel (pijltjes kiezen, loslaten of ✕/A = nemen; op toetsenbord Tab, op de gsm tik op je wapen). Pijltjes: ↑ telefoon, ← kaart, → radio, ↓ klok. Options/Menu = pauze, Share/View = kaart. In menu's en de telefoon: pijltjes kiezen, ✕/A bevestigen, ○/B terug.</p><p><b>Verhaal:</b> gele zuilen met een ster = hoofdmissie, groene met Z = zijmissie. Opslaan doe je in Frituur Moeke of via de telefoon. <b>Cheats:</b> in het pauzemenu.</p><p><b>Politie:</b> 1 ster = deal gezien; uit de cirkels blijven en 3 minuten wachten. Bij 2+ sterren zoekt de politie je: verdwijn uit het zicht, verander van kleren of ga binnen.</p><div class="col"><button class="btn" id="hbX">Terug</button></div>`;
   if($('owTitle').classList.contains('on')){$('owTitle').innerHTML=`<div class="bx" style="background:#1f1829;border:4px solid #3d3050;padding:14px;max-height:calc(var(--vh)*84);overflow:auto;width:min(520px,100%)">${html}</div><div></div>`;$('hbX').onclick=back}else{owBox(html);$('hbX').onclick=()=>{owBoxClose();back&&back()}}}
 function settingsBox(back){const inT=$('owTitle').classList.contains('on');const sel=(id,v,opts)=>`<select id="${id}">${opts.map(([k,n])=>`<option value="${k}" ${String(v)===String(k)?'selected':''}>${n}</option>`).join('')}</select>`;
-  const html=`<h2>INSTELLINGEN</h2><p>Beeldkwaliteit ${sel('seQ',OWS.q,[['low','Laag (snel)'],['mid','Normaal'],['high','Hoog (met schaduwen)']])}</p><p>Stemmen ${sel('seV',OWS.vox,[[1,'Aan'],[0,'Uit']])}</p><p>Weer ${sel('seW',OWS.wx,[[1,'Wisselend'],[0,'Altijd droog']])}</p><p>Zichtafstand ${sel('seZ',OWS.vd,[[1,'Kort (snelst)'],[1.5,'Normaal'],[2,'Ver'],[2.6,'Heel ver (zware gsm nodig)']])}</p><p>Camera-gevoeligheid (controller) ${sel('seCS',OWS.csens,[[.5,'Heel traag'],[.75,'Traag'],[1,'Normaal'],[1.4,'Snel'],[2,'Heel snel']])}</p><p>Camera omkeren ${sel('seCI',OWS.cinv,[[0,'Nee'],[1,'Links-rechts'],[2,'Op-neer'],[3,'Beide']])}</p><p>Camera draait terug achter je ${sel('seCR',OWS.crec,[[1,'Na 1 seconde'],[2,'Na 2 seconden'],[4,'Na 4 seconden'],[0,'Nooit (te voet)']])}</p><p>Dagsnelheid ${sel('seD',OWS.spd,[[.5,'Traag (dag = 96 min)'],[1,'Normaal (dag = 48 min)'],[2,'Snel (dag = 24 min)']])}</p><p class="muted">Muziek en geluid regel je met de balk onderaan het scherm.</p><div class="col"><button class="btn" id="seOk">Klaar</button><button class="btn ghost red" id="seDel">Alle bewaarplekken wissen</button></div>`;
+  const html=`<h2>INSTELLINGEN</h2><p>Beeldkwaliteit ${sel('seQ',OWS.q,[['low','Laag (snel)'],['mid','Normaal'],['high','Hoog (met schaduwen)']])}</p><p>Stemmen ${sel('seV',OWS.vox,[[1,'Aan'],[0,'Uit']])}</p><p>Weer ${sel('seW',OWS.wx,[[1,'Wisselend'],[0,'Altijd droog']])}</p><p>Zichtafstand ${sel('seZ',OWS.vd,[[1,'Kort (snelst)'],[1.5,'Normaal'],[2,'Ver'],[2.6,'Heel ver (zware gsm nodig)']])}</p><p>Camera-gevoeligheid (controller) ${sel('seCS',OWS.csens,[[.5,'Heel traag'],[.75,'Traag'],[1,'Normaal'],[1.4,'Snel'],[2,'Heel snel']])}</p><p>Richtsnelheid (joystick bij richten) ${sel('seAS',OWS.asens,[[.4,'Heel traag'],[.6,'Traag'],[.8,'Normaal'],[1.1,'Snel'],[1.5,'Heel snel']])}</p><p>Joystick afvlakken ${sel('seSM',OWS.csm,[[0,'Direct (scherp)'],[1,'Normaal'],[2,'Zacht'],[3,'Heel zacht']])}</p><p>Richthulp ${sel('seAA',OWS.aa,[[1,'Aan'],[0,'Uit']])}</p><p>Camera omkeren ${sel('seCI',OWS.cinv,[[0,'Nee'],[1,'Links-rechts'],[2,'Op-neer'],[3,'Beide']])}</p><p>Camera draait terug achter je ${sel('seCR',OWS.crec,[[1,'Na 1 seconde'],[2,'Na 2 seconden'],[4,'Na 4 seconden'],[0,'Nooit (te voet)']])}</p><p>Dagsnelheid ${sel('seD',OWS.spd,[[.5,'Traag (dag = 96 min)'],[1,'Normaal (dag = 48 min)'],[2,'Snel (dag = 24 min)']])}</p><p class="muted">Muziek en geluid regel je met de balk onderaan het scherm.</p><div class="col"><button class="btn" id="seOk">Klaar</button><button class="btn ghost red" id="seDel">Alle bewaarplekken wissen</button></div>`;
   if(inT){$('owTitle').innerHTML=`<div class="bx" style="background:#1f1829;border:4px solid #3d3050;padding:14px;width:min(460px,100%)">${html}</div><div></div>`}else owBox(html);
-  const done=()=>{OWS.q=$('seQ').value;OWS.vox=+$('seV').value;OWS.wx=+$('seW').value;OWS.spd=+$('seD').value;OWS.vd=+$('seZ').value;OWS.csens=+$('seCS').value;OWS.cinv=+$('seCI').value;OWS.crec=+$('seCR').value;owSetSave();if(!inT)owBoxClose();back&&back()};$('seOk').onclick=done;
+  const done=()=>{OWS.q=$('seQ').value;OWS.vox=+$('seV').value;OWS.wx=+$('seW').value;OWS.spd=+$('seD').value;OWS.vd=+$('seZ').value;OWS.csens=+$('seCS').value;OWS.cinv=+$('seCI').value;OWS.asens=+$('seAS').value;OWS.csm=+$('seSM').value;OWS.aa=+$('seAA').value;OWS.crec=+$('seCR').value;owSetSave();if(!inT)owBoxClose();back&&back()};$('seOk').onclick=done;
   $('seDel').onclick=()=>{if(!confirm('Echt alle drie de bewaarplekken wissen?'))return;for(const n of [1,2,3])try{localStorage.removeItem('geelow_s'+n)}catch(e){}toast('Gewist.');location.reload()}}
 // ---------- pauzemenu
 function pauseMenu(){if(TITLE.on||$('owCred').classList.contains('on'))return;if($('owBox').classList.contains('on')||$('owGame').classList.contains('on')||DLG)return;pause();const m=MS.id&&MIS[MS.id];
@@ -2408,7 +2456,7 @@ function rideTick(dt,t){const g=P.g,u=g.userData,c=P.car;
   let da=((c.a-RIDE.a)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI;RIDE.a=c.a;const sp=Math.abs(c.speed||0),rate=dt>0?da/dt:0;
   const want=Math.max(-.38,Math.min(.38,rate*sp*.045));RIDE.lean+=(want-RIDE.lean)*Math.min(1,dt*6);
   const fiets=c.kind==='fiets',seat=.98,back=fiets?-.62:-.3,ry=c.g.rotation.y;
-  u.ride=u.mx?1:0;const hip=u.mx?.57*g.scale.y:(u.lL?u.lL.position.y:.9)*g.scale.y;
+  u.ride=u.mx?1:0;const hip=u.mx?.754*g.scale.y:(u.lL?u.lL.position.y:.9)*g.scale.y;
   g.visible=true;g.position.set(c.g.position.x+Math.sin(ry)*back,u.mx?c.g.position.y+(fiets?.86:seat)-hip+.04:fiets?c.g.position.y-.1:c.g.position.y+seat-hip+.06,c.g.position.z+Math.cos(ry)*back);
   g.rotation.order='YXZ';g.rotation.set(fiets?.32:.05,ry,RIDE.lean);c.g.rotation.z=RIDE.lean*.85;
   if(u.lL&&u.lR){if(fiets){RIDE.ph+=dt*sp*1.6;const k=Math.sin(RIDE.ph)*.55;u.lL.rotation.x=-1.25+k;u.lR.rotation.x=-1.25-k}else{u.lL.rotation.x=-1.35;u.lR.rotation.x=-1.35}
@@ -2912,10 +2960,17 @@ function padTick2(gp,b,pr){const m=padMenu();
 // ---------- camera met de rechterstick: dode zone, zachte curve, afvlakken, instelbaar
 const CAMC={sx:0,sy:0,manual:1e9,pitch:0,t:performance.now(),used:false};
 function owCamPad(gp){const nw=performance.now(),dt=Math.min(.1,(nw-CAMC.t)/1000);CAMC.t=nw;
-  const dz=.16,cv=v=>{const a=Math.abs(v);return a<dz?0:Math.sign(v)*Math.pow((a-dz)/(1-dz),1.7)};
+  const dz=.13,cv=v=>{const a=Math.abs(v);return a<dz?0:Math.sign(v)*Math.pow((a-dz)/(1-dz),1.8)};
   let rx=cv(gp.axes[2]||0),ry=cv(gp.axes[3]||0);const inv=+OWS.cinv||0;if(inv&1)rx=-rx;if(inv&2)ry=-ry;
-  const k=Math.min(1,dt*14);CAMC.sx+=(rx-CAMC.sx)*k;CAMC.sy+=(ry-CAMC.sy)*k;const sens=+OWS.csens||1;
-  if(Math.abs(CAMC.sx)>.01||Math.abs(CAMC.sy)>.01){camYaw+=CAMC.sx*2.4*sens*dt;CAMC.pitch=Math.max(-3,Math.min(6,CAMC.pitch+CAMC.sy*7*sens*dt));CAMC.manual=0;CAMC.used=true}}
+  // L2 = richten (inzoomen over de schouder)
+  AIM.pad=!P.car&&(gp.buttons[6]?.value||0)>.35;
+  owLook(rx,ry,dt,true)}
+// gemeenschappelijke camerabesturing voor stick, muis en vinger: afvlakken, versnellen bij volle uitslag, trager en preciezer bij richten
+function owLook(rx,ry,dt,stick){const sm=[30,14,8,5][OWS.csm??1]||14,k=Math.min(1,dt*sm);CAMC.sx+=(rx-CAMC.sx)*k;CAMC.sy+=(ry-CAMC.sy)*k;
+  const m=Math.hypot(CAMC.sx,CAMC.sy);CAMC.ramp=m>.85?Math.min(1.7,(CAMC.ramp||1)+dt*1.6):Math.max(1,(CAMC.ramp||1)-dt*4);
+  if(m<.01)return;const aim=AIM.on;let sens=(aim?(+OWS.asens||.8)*.62:(+OWS.csens||1))*(stick?CAMC.ramp:1);if(aim&&OWS.aa!==0&&AIM.fr)sens*=.45;
+  camYaw+=CAMC.sx*2.4*sens*dt;if(aim)AIM.pitch=Math.max(-.35,Math.min(.95,AIM.pitch-CAMC.sy*1.5*sens*dt));else CAMC.pitch=Math.max(-3,Math.min(6,CAMC.pitch+CAMC.sy*7*sens*dt));
+  CAMC.manual=0;CAMC.used=true}
 // hoe sterk de camera vanzelf achter je draait (0 = even niet, net zelf gedraaid)
 function owCamFollow(dt){CAMC.manual+=dt;const rec=OWS.crec===undefined?1:+OWS.crec;
   if(rec===0&&CAMC.used&&!P.car)return 0;const d=rec||1;
@@ -3028,12 +3083,12 @@ function owEngine(dt){if(!AC||!NOISE)return;if(!ENG)engBuild();const t=now(),c=P
   const fq=kind==='brommer'?E.rpm/60:E.rpm/30;
   E.o1.frequency.setTargetAtTime(fq,t,.04);E.o2.frequency.setTargetAtTime(fq/2,t,.04);E.o3.frequency.setTargetAtTime(fq*2.01,t,.04);E.bp.frequency.setTargetAtTime(fq*3,t,.05);E.hi.gain.setTargetAtTime(buzz,t,.1);
   E.lfo.frequency.setTargetAtTime(kind==='brommer'?fq/4:fq/4,t,.05);E.lg.gain.setTargetAtTime(kind==='brommer'?.22:.3,t,.1);
-  E.f.frequency.setTargetAtTime(cut,t,.06);E.g.gain.setTargetAtTime(vol*.1,t,.08);
+  E.f.frequency.setTargetAtTime(cut,t,.06);E.g.gain.setTargetAtTime(vol*3.2*(K.two?1.1:1),t,.08);
   // terugslag bij schakelen of gas los op hoge toeren
   if(E.pop||(kind!=='brommer'&&thr<.05&&E.lastThr>.6&&E.rpm>3500)){E.pop=0;if(Math.random()<.6)engPop()}E.lastThr=thr;
   // gierende banden
   const slip=c.va===undefined?0:Math.abs(((c.a-c.va)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI);const sq=K.two?0:Math.max(0,Math.min(1,(slip-.18)*2))*Math.min(1,sp/10);
-  E.ng.gain.setTargetAtTime(sq*.03,t,.06);E.nb.frequency.setTargetAtTime(1500+sp*30,t,.1)}
+  E.ng.gain.setTargetAtTime(sq*.09,t,.06);E.nb.frequency.setTargetAtTime(1500+sp*30,t,.1)}
 function engPop(){const t=now(),s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=NOISE;f.type='lowpass';f.frequency.value=600;g.gain.setValueAtTime(.08,t);g.gain.exponentialRampToValueAtTime(.001,t+.12);s.connect(f).connect(g).connect(SFX);s.start(t,Math.random()*.5,.15)}
 
 // ================= OPEN WERELD: Bassment (de muziekapp van de speler) in de game
@@ -3086,7 +3141,7 @@ function bassApp(b,back){BM.app=1;$('owPhT').textContent='BASSMENT';if(!BM.list.
 $('owRadio').addEventListener('click',()=>{BM.hold=false});
 {const b=$('owRadio');if(b)b.textContent='📻 BASSMENT'}
 // ---------- nieuwe versie online? Dan één keer vanzelf herladen (gsm's houden oude bestanden lang bij)
-const OWVER='e59230593f';
+const OWVER='1149eb2832';
 function owVerCheck(){fetch('version.txt?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(v=>{v=v.trim();if(!v||v===OWVER||OWVER.length!==10)return;const k='owReload'+v;if(sessionStorage.getItem(k))return;sessionStorage.setItem(k,1);
   if(typeof S!=='undefined'&&ready&&!MS.id&&!WANT.on)try{save()}catch(e){}location.reload()}).catch(()=>{})}
 owVerCheck();addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&(TITLE.on||busy))owVerCheck()});
@@ -3146,7 +3201,7 @@ function skTick(dt){if(!SK.mesh)skInit();const c=P.car,d=SK.dm;
   for(let i=0;i<50;i++){const p=SK.sm[i];p.t+=dt;const k=p.t/1.1;if(k>=1){d.scale.set(0,0,0)}else{p.x+=p.vx*dt;p.z+=p.vz*dt;p.y+=dt*.9;const s=.6+k*2.2;d.scale.set(s*(1-k*.6),s*(1-k*.6),s*(1-k*.6))}d.position.set(p.x,p.y,p.z);d.rotation.set(0,0,0);d.updateMatrix();SK.smoke.setMatrixAt(i,d.matrix)}
   SK.smoke.instanceMatrix.needsUpdate=true;
   // camera: iets wijder bij snelheid en mini-turbo
-  const base=LW()<LH()?64:50,want=base+(c?Math.min(8,Math.abs(c.speed)*.25)+(c.boost>0?6:0):0);if(Math.abs(cam.fov-want)>.05){cam.fov+=(want-cam.fov)*Math.min(1,dt*3);cam.updateProjectionMatrix()}}
+  const base=LW()<LH()?64:50;let want=base+(c?Math.min(8,Math.abs(c.speed)*.25)+(c.boost>0?6:0):0);if(AIM.z>0)want=want*(1-AIM.z)+(base*.8*(1-AIM.sc)+11*AIM.sc)*AIM.z;if(Math.abs(cam.fov-want)>.05){cam.fov+=(want-cam.fov)*Math.min(1,dt*(AIM.z>0?12:3));cam.updateProjectionMatrix()}}
 
 // ================= OPEN WERELD: echte wapens (vorm per wapen, kogels uit de loop, mondingsvuur, hulzen),
 // inslagen (kogelgaten, barsten, bloed), schade aan auto's (deuken, gaten, rook) en de bazooka (raket + ontploffing).
@@ -3219,7 +3274,7 @@ function muzzleOf(g,out){const u=g&&g.userData;const m=u&&u.gunM&&u.gunM.userDat
   out.set(g?g.position.x:P.x,(g?g.position.y:0)+1.15,g?g.position.z:P.z);return false}
 
 // ---------- schade aan auto's
-function carOf(x,z,r=.2){for(const c of cars){if(c===P.car)continue;const cx=c.rx??c.x,cz=c.rz??c.z;if(Math.abs(cx-x)>4||Math.abs(cz-z)>4)continue;const ca=Math.cos(c.a),sa=Math.sin(c.a),dx=x-cx,dz=z-cz,f=Math.max(-1.5,Math.min(1.5,dx*ca+dz*sa));if(Math.hypot(dx-ca*f,dz-sa*f)<1.1+r)return c}return null}
+function carOf(x,z,r=.2){for(const c of cars){if(c===P.car)continue;const cx=c.rx??c.x,cz=c.rz??c.z;if(Math.abs(cx-x)>4||Math.abs(cz-z)>4)continue;if(boxIn({x:cx,z:cz,a:c.a,kind:c.kind},x,z,r))return c}return null}
 let CARHOLE=null;
 function carMark(c,wx,wy,wz,fx,fz,size,dark){// gat of deuk aan de auto vastmaken (beweegt mee)
   if(!c.g)return;c.marks=c.marks||[];if(c.marks.length>=10){const o=c.marks.shift();c.g.remove(o)}decInit();
@@ -3233,15 +3288,16 @@ function carSmokeTick(dt){for(const c of cars){if(!(c.dmg>70)||!c.g)continue;if(
 
 // ---------- schot van de speler (wordt aangeroepen vanuit fire())
 function owShot(w,tgt,id){const g=P.g,u=g.userData;muzzleOf(g,_gV);const a=_gV.clone();
-  const dirA=P.a,dir=new THREE.Vector3(Math.cos(dirA),0,Math.sin(dirA));flashAt(a,dir,id==='shotgun');
+  const AE=AIM.on&&!tgt?aimEnd():null,dirA=AE?Math.atan2(AE.dz,AE.dx):P.a,dir=new THREE.Vector3(Math.cos(dirA),AE?AE.slope:0,Math.sin(dirA));flashAt(a,dir,id==='shotgun');
   // huls uitwerpen
   if(id!=='shotgun')puff(a.x-dir.z*.1,a.y,a.z+dir.x*.1,'#d8a840',1,1.6,.025,.9,{dx:-dir.z*1.4,dz:dir.x*1.4,up:1.2,upr:.5});
   const pel=id==='shotgun'?6:1;
   for(let k=0;k<pel;k++){const spr=id==='shotgun'?(Math.random()-.5)*.22:id==='uzi'?(Math.random()-.5)*.06:(Math.random()-.5)*.015;const da=dirA+spr,dx=Math.cos(da),dz=Math.sin(da);
     let end=null,hitN=null,hitCar=null;
-    if(tgt&&k===0){end=new THREE.Vector3(tgt.x+(Math.random()-.5)*.15,1.05+Math.random()*.3,tgt.z+(Math.random()-.5)*.15)}
+    if(tgt&&k===0){end=new THREE.Vector3(tgt.x+(Math.random()-.5)*.15,tgt.heli?tgt.y+(Math.random()-.5)*.6:1.05+Math.random()*.3,tgt.z+(Math.random()-.5)*.15)}
     else{const R=w.range,wh=wallHit(a.x,a.z,dx,dz,R);let L=wh?wh.t:R;for(let d=.5;d<L;d+=.45){const c=carOf(a.x+dx*d,a.z+dz*d);if(c){hitCar=c;L=d;break}}
-      if(wh&&!hitCar)hitN=wh.n;const x=a.x+dx*L,z=a.z+dz*L;end=new THREE.Vector3(x,1.15+Math.random()*.25-.2*(L/R),z)}
+      if(AE&&AE.slope<-.01){const Lg=(a.y-.03)/-AE.slope;if(Lg<L){L=Lg;hitCar=null;hitN=null;const x=a.x+dx*L,z=a.z+dz*L;end=new THREE.Vector3(x,.03,z);decPut(DEC.hole||(decInit(),DEC.hole),x,.035,z,null,null,.14);puff(x,.05,z,['#8a8078','#6a6058'],3,1.5,.05,.4,{up:1.5});tracer3(a,end);continue}}
+      if(wh&&!hitCar)hitN=wh.n;const x=a.x+dx*L,z=a.z+dz*L;end=new THREE.Vector3(x,AE?Math.max(.05,a.y+AE.slope*L):1.15+Math.random()*.25-.2*(L/R),z)}
     tracer3(a,end);
     if(hitN){decPut(DEC.hole||(decInit(),DEC.hole),end.x+hitN[0]*.03,end.y,end.z+hitN[1]*.03,hitN[0],hitN[1],.16+Math.random()*.08);puff(end.x,end.y,end.z,['#b8b0a8','#8a8078','#d8d0c8'],4,2,.05,.5,{dx:hitN[0]*2,dz:hitN[1]*2})}
     if(hitCar){carMark(hitCar,end.x,end.y,end.z,-dx,-dz,.14,false);carDamage(hitCar,w.dmg*.35,end.x,end.y,end.z);if(hitCar.driver&&!hitCar.police&&Math.random()<.5)hitCar.speed*=.5}}}
@@ -3261,14 +3317,14 @@ function owBlood(e,big){if(!e)return;const y=1.1;puff(e.x,y,e.z,['#8a0a10','#b01
 // ---------- bazooka: raket + ontploffing
 const ROCKETS=[];
 function owRocket(tgt){const g=P.g,u=g.userData;muzzleOf(g,_gV);const a=_gV.clone();let dir;
-  if(tgt){dir=new THREE.Vector3(tgt.x-a.x,1.0-a.y,tgt.z-a.z).normalize()}else dir=new THREE.Vector3(Math.cos(P.a),-.02,Math.sin(P.a));
+  if(tgt){dir=new THREE.Vector3(tgt.x-a.x,(tgt.heli?tgt.y:1.0)-a.y,tgt.z-a.z).normalize()}else if(AIM.on){const e=aimEnd();dir=new THREE.Vector3(e.dx,e.slope,e.dz).normalize()}else dir=new THREE.Vector3(Math.cos(P.a),-.02,Math.sin(P.a));
   const m=new THREE.Group();const b=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,.45,8).rotateX(Math.PI/2),gmat('#5a6a3a'));const tp=new THREE.Mesh(new THREE.ConeGeometry(.05,.15,8).rotateX(Math.PI/2),gmat('#7a7a6a'));tp.position.z=.3;m.add(b,tp);m.position.copy(a);m.lookAt(_gV2.copy(a).add(dir));scene.add(m);
   flashAt(a,dir,true);puff(a.x-dir.x*1.2,a.y,a.z-dir.z*1.2,['#d8d4d0','#a8a4a0'],8,1.5,.18,.8,{g:-1,grow:2});
   if(u.gunM&&u.gunM.userData.tip)u.gunM.userData.tip.visible=false;
   ROCKETS.push({m,p:a,d:dir,t:0,sp:34});bang(.8,.5)}
 function rocketTick(dt){for(let i=ROCKETS.length-1;i>=0;i--){const r=ROCKETS[i];r.t+=dt;const st=r.sp*dt;let boom=false;
     for(let s=0;s<3&&!boom;s++){r.p.addScaledVector(r.d,st/3);const x=r.p.x,z=r.p.z;
-      if(r.p.y<.1||carOf(x,z,.05)||r.t>2.2||wallHit(x-r.d.x*st/3,z-r.d.z*st/3,r.d.x,r.d.z,st/3+.1))boom=true;
+      if(r.p.y<.1||(POL.heli&&!POL.heli.fall&&Math.hypot(POL.heli.x-x,POL.heli.y-r.p.y,POL.heli.z-z)<2.8)||carOf(x,z,.05)||r.t>2.2||wallHit(x-r.d.x*st/3,z-r.d.z*st/3,r.d.x,r.d.z,st/3+.1))boom=true;
       else for(const e of [...civs,...cops,...OWE,...dealers,...klanten]){if(e.dead||e.mode==='dead')continue;if(Math.abs(e.x-x)<.6&&Math.abs(e.z-z)<.6&&r.p.y<2){boom=true;break}}}
     r.m.position.copy(r.p);puff(r.p.x-r.d.x*.3,r.p.y,r.p.z-r.d.z*.3,['#cfcac4','#9a9590','#ffb84a'],1,.3,.14,.9,{g:-.5,grow:2.5});
     if(boom){scene.remove(r.m);ROCKETS.splice(i,1);owExplode(r.p.x,Math.max(.4,r.p.y),r.p.z,6.5,260)}}
@@ -3281,25 +3337,113 @@ function owExplode(x,y,z,r,dmg){if(!BOOM){BOOM=new THREE.Mesh(new THREE.Icosahed
   puff(x,y,z,['#3a3430','#5a524a','#7a6a5a'],14,7,.12,1.4,{g:12,up:.8,upr:.8});
   decInit();decPut(DEC.scorch,x,.04,z,null,null,r*.75);bang(1.6,.25);setTimeout(()=>bang(.8,.15),90);
   if(typeof camShake!=='undefined')camShake=Math.max(camShake||0,.6);
-  const near=(e)=>Math.hypot(e.x-x,e.z-z);
+  const near=(e)=>y>6?1e9:Math.hypot(e.x-x,e.z-z);if(POL.heli&&!POL.heli.fall&&Math.hypot(POL.heli.x-x,POL.heli.y-y,POL.heli.z-z)<r+2)heliHit(999,x,y,z);
   for(const c of civs.slice())if(!c.dead&&near(c)<r){hitCiv(c,999);owBlood(c,true)}
   for(const c of cops.slice())if(c.mode!=='dead'&&near(c)<r){setChase(c);c.hp-=dmg;if(c.hp<=0){killCop(c);owBlood(c,true)}}
   for(const e of OWE.slice())if(e.mode!=='dead'&&near(e)<r){e.hp-=dmg*(1-near(e)/r*.6);owHitEnemy(e);owBlood(e,true)}
-  for(const c of cars)if(near(c)<r+1.5){carDamage(c,dmg*(1-near(c)/(r+1.5)*.5));carMark(c,c.x,1,c.z,x-c.x,z-c.z,.9,true);if(c.driver&&!c.police)c.speed=0}
-  const dp=Math.hypot(P.x-x,P.z-z);if(dp<r){hurt(Math.round(55*(1-dp/r)));owBlood(P,false)}
+  for(const c of cars)if(near(c)<r+1.5){carDamage(c,dmg*(1-near(c)/(r+1.5)*.5));carMark(c,c.x,1,c.z,x-c.x,z-c.z,.9,true);carDent(c,x,z,22*(1-near(c)/(r+1.5)*.5));if(c.driver&&!c.police)c.speed=0}
+  const dp=y>6?1e9:Math.hypot(P.x-x,P.z-z);if(dp<r){hurt(Math.round(55*(1-dp/r)));owBlood(P,false)}
   scare(x,z,60);if(!owQuietGuns()){wanted(2);alertCops(x,z,80)}}
 function boomTick(dt){if(BOOM&&BOOM.visible){const u=BOOM.userData;u.t+=dt;const f=u.t/.45;if(f>=1){BOOM.visible=false;return}BOOM.scale.setScalar(u.r*.42*(.3+.7*Math.sqrt(f)));BOOM.material.opacity=.9*(1-f)}
   if(FLASH&&FLASH.visible){FLASH.userData.t-=dt;if(FLASH.userData.t<=0)FLASH.visible=false}}
 
 // ---------- botsingen: vonken, brokstukken, deuken; barst in de muur
-function owCarImpact(c,sp,wall){const fx=Math.cos(c.a)*(c.speed>=0?1:-1),fz=Math.sin(c.a)*(c.speed>=0?1:-1),x=c.x+fx*2.1,z=c.z+fz*2.1;
+function owCarImpact(c,sp,wall,px,pz){let fx=Math.cos(c.a)*(c.speed>=0?1:-1),fz=Math.sin(c.a)*(c.speed>=0?1:-1),x=c.x+fx*2.1,z=c.z+fz*2.1;
+  if(px!==undefined){x=px;z=pz;const d=Math.hypot(x-c.x,z-c.z)||1;fx=(x-c.x)/d;fz=(z-c.z)/d}
   puff(x,.6,z,['#ffd27a','#fff3c0','#ff9a3a'],Math.min(14,4+sp*.5),4,.05,.4,{g:8,dx:-fx*2,dz:-fz*2});
   puff(x,.7,z,['#cfe8ff','#a8c8e0',c.col||'#888'],Math.min(10,2+sp*.3),3,.07,1,{g:12});
-  carMark(c,x-fx*.2,.75+Math.random()*.3,z-fz*.2,fx,fz,.35+Math.min(.5,sp*.02),true);carDamage(c,sp*2.2);
+  carMark(c,x-fx*.2,.75+Math.random()*.3,z-fz*.2,fx,fz,.35+Math.min(.5,sp*.02),true);carDamage(c,sp*2.2);carDent(c,x,z,sp);
   if(wall){decInit();decPut(DEC.hole,x+fx*.05,.6+Math.random()*.5,z+fz*.05,-fx,-fz,.5+Math.min(.6,sp*.03))}}
-
-function gunFxTick(dt){pfxTick(dt);rocketTick(dt);boomTick(dt);carSmokeTick(dt);
+// ---------- echte deuken: hoekpunten van de carrosserie rond de klap naar binnen duwen, ruiten barsten, bumper hangt los
+let CRACK=null;const _dM=new THREE.Matrix4(),_dI=new THREE.Matrix4(),_dP=new THREE.Vector3();
+function crackMat(){if(CRACK)return CRACK;const tx=canvasTex(256,128,c=>{c.fillStyle='#5a7088';c.fillRect(0,0,256,128);c.strokeStyle='rgba(235,245,255,.85)';c.lineWidth=1.4;
+  for(let k=0;k<3;k++){const cx=40+Math.random()*176,cy=20+Math.random()*88;for(let i=0;i<9;i++){let x=cx,y=cy,a=i/9*6.283+Math.random()*.4;c.beginPath();c.moveTo(x,y);for(let j=0;j<5;j++){x+=Math.cos(a)*14;y+=Math.sin(a)*14;a+=(Math.random()-.5)*.8;c.lineTo(x,y)}c.stroke()}for(let r=8;r<40;r+=12){c.beginPath();c.arc(cx,cy,r,0,6.283);c.stroke()}}});
+  return CRACK=new THREE.MeshLambertMaterial({map:tx,emissive:'#101820'})}
+function carDent(c,wx,wz,sp){if(!c.g||sp<5)return;const g=c.g;c.dent=(c.dent||0);if(c.dent>1.6)return;const pw=Math.min(.32,sp*.014)*(1-c.dent/2);c.dent+=pw;
+  g.updateMatrixWorld(true);_dI.copy(g.matrixWorld).invert();const lp=_dP.set(wx,.7,wz).applyMatrix4(_dI),ln=Math.hypot(lp.x,lp.z)||1,nx=-lp.x/ln,nz=-lp.z/ln,R=1.25;
+  g.traverse(o=>{if(!o.isMesh||!o.geometry||o.userData._sh||o.isInstancedMesh)return;const m=_dM.multiplyMatrices(_dI,o.matrixWorld);
+    const mx=m.elements[12],mz=m.elements[14];if(Math.hypot(mx-lp.x,mz-lp.z)>3.2)return;
+    if(o.material&&(o.material.userData.glass||(o.material.color&&o.material.color.getHex()===0x5a7088))){if(c.dent>.25||sp>14){o.material=crackMat();puff(wx,1.1,wz,['#dff0ff','#b8d8f0','#ffffff'],6,3,.04,.8,{g:12})}}
+    // kleine losse delen (bumper, lichten, platen): gaan scheef hangen
+    const bb=o.geometry.boundingBox||(o.geometry.computeBoundingBox(),o.geometry.boundingBox),sz=bb.max.x-bb.min.x+bb.max.y-bb.min.y+bb.max.z-bb.min.z;
+    if(sz<2.6&&Math.hypot(mx-lp.x,mz-lp.z)<1.4&&sp>9&&!o.userData.hang){o.userData.hang=1;o.rotation.z+=(Math.random()-.5)*.5;o.rotation.y+=(Math.random()-.5)*.3;o.position.y-=.06;return}
+    if(!o.userData.own){o.geometry=o.geometry.clone();o.userData.own=1}
+    const pa=o.geometry.attributes.position,mi=m.clone().invert();let ch=false;
+    for(let i=0;i<pa.count;i++){_dP.fromBufferAttribute(pa,i).applyMatrix4(m);const d=Math.hypot(_dP.x-lp.x,(_dP.y-lp.y)*.6,_dP.z-lp.z);if(d>R)continue;const f=(1-d/R);const k=pw*f*f;
+      _dP.x+=nx*k;_dP.z+=nz*k;_dP.y-=k*.25*(.5+.5*Math.sin(_dP.x*13.1+_dP.z*7.3));_dP.applyMatrix4(mi);pa.setXYZ(i,_dP.x,_dP.y,_dP.z);ch=true}
+    if(ch){pa.needsUpdate=true;o.geometry.computeVertexNormals()}})}
+function gunFxTick(dt){aimTick(dt);dieTick(dt);pfxTick(dt);rocketTick(dt);boomTick(dt);carSmokeTick(dt);
   const u=P.g&&P.g.userData;if(u&&u.gun)gunFor(u,S.wcur||'pistol')}
+
+// ================= OPEN WERELD: richten over de schouder (L2 / rechtermuisknop / 🎯-knop), vizier, sniper-kijker, helikopter raken, camera schudden
+// AIM.on = aan het richten. Lichaam kijkt dan naar de camera, je loopt zijwaarts/achteruit (benen draaien mee in chAnim), camera zoomt in.
+const AIM={on:false,z:0,pitch:.05,pad:false,mouse:false,btn:false,fr:false,sc:0};
+let camShake=0;
+function aimWant(){return !P.car&&!P.in&&!busy&&!OWCAM.on&&(AIM.pad||AIM.mouse||AIM.btn)}
+function aimTick(dt){const w=aimWant();if(w&&!AIM.on){AIM.on=true;AIM.pitch=.05;camYaw=P.a}else if(!w&&AIM.on){AIM.on=false}
+  AIM.z+=((AIM.on?1:0)-AIM.z)*Math.min(1,dt*(AIM.on?9:7));if(AIM.z<.002)AIM.z=0;
+  const scope=AIM.on&&S.wcur==='sniper';AIM.sc+=((scope?1:0)-AIM.sc)*Math.min(1,dt*10);
+  if(!P.car&&P.g){const hide=AIM.sc>.6;if(hide===P.g.visible)P.g.visible=!hide}
+  // richthulp: trager draaien als het vizier over een doelwit gaat
+  AIM.fr=false;if(AIM.on){const t=aimPick(60,true);AIM.fr=!!t}
+  aimUi();if(camShake>0)camShake=Math.max(0,camShake-dt*2.5);
+  {const f=$('bF');const sf=!P.car;if(f&&(f.style.display!=='none')!==sf)f.style.display=sf?'block':'none'}
+  const b=$('bAim');if(b){const show=!P.car&&!P.in&&!busy&&!!S.wcur;if((b.style.display!=='none')!==show)b.style.display=show?'block':'none';b.classList.toggle('on',AIM.btn)}}
+// kijkrichting van de camera als vector (met hoogte)
+const _aD=new THREE.Vector3(),_aT=new THREE.Vector3();
+function aimDir(){cam.getWorldDirection(_aD);return _aD}
+// wat zit er onder het vizier? (cops, vijanden, voorbijgangers, helikopter)
+function aimPick(range,assistOnly){const d=aimDir(),o=cam.position;let best=null,bs=1e9;
+  const test=(e,y,r,kind)=>{_aT.set(e.x-o.x,y-o.y,e.z-o.z);const L=_aT.length();if(L>range+12)return;const hd=Math.hypot(e.x-P.x,e.z-P.z);if(hd>range)return;
+    const c=_aT.dot(d)/L;if(c<.9)return;const ang=Math.acos(Math.min(1,c)),tol=Math.atan((r+(OWS.aa!==0?.35:0))/L);if(ang>tol)return;if(kind!=='heli'&&!los(P.x,P.z,e.x,e.z))return;const sc=ang/tol+L*.004;if(sc<bs){bs=sc;best={e,kind}}};
+  for(const c of cops)if(c.mode!=='dead')test(c,1.2,.5,'cop');
+  for(const e of OWE)if(e.mode!=='dead')test(e,1.2,.5,'enemy');
+  if(!assistOnly||true)for(const c of civs)if(!c.dead)test(c,1.2,.45,'civ');
+  if(POL.heli&&!POL.heli.fall)test(POL.heli,POL.heli.y,2.6,'heli');
+  return best}
+// punt waar een schot zonder doelwit naartoe gaat (langs de camera-as)
+function aimEnd(a,L){const d=aimDir();const hl=Math.hypot(d.x,d.z)||1;return {dx:d.x/hl,dz:d.z/hl,slope:d.y/hl}}
+// helikopter raken
+function heliHit(dmg,x,y,z){const h=POL.heli;if(!h||h.fall)return;h.hp-=dmg;puff(x,y,z,['#ffd27a','#fff3c0','#ff9a3a'],5,4,.05,.35,{g:6});if(AC)tone(now(),1800+Math.random()*600,.04,'square',.03,SFX);
+  if(h.hp<h.max*.5&&Math.random()<.3)puff(h.x,h.y+.6,h.z,['#3a3436','#5a5456'],2,.8,.3,1.4,{g:-1,grow:2});
+  if(h.hp<=0){h.fall=1;h.vy=0;toast('Helikopter neergehaald!',true);ST('heli');addXp(30);bang(1.2,.3)}}
+// ---------- vizier en sniper-kijker
+{const st=document.createElement('style');st.textContent=`#aimX{position:fixed;left:50%;top:50%;width:34px;height:34px;margin:-17px 0 0 -17px;pointer-events:none;z-index:6;display:none;opacity:0;transition:opacity .12s}
+#aimX:before,#aimX:after{content:'';position:absolute;background:#fff;box-shadow:0 0 2px #000}
+#aimX:before{left:16px;top:0;width:2px;height:34px;clip-path:polygon(0 0,100% 0,100% 38%,0 38%,0 62%,100% 62%,100% 100%,0 100%)}
+#aimX:after{top:16px;left:0;height:2px;width:34px;clip-path:polygon(0 0,38% 0,38% 100%,0 100%,0 0,62% 0,100% 0,100% 100%,62% 100%)}
+#aimX.hit:before,#aimX.hit:after{background:#ff4a5e}
+#aimS{position:fixed;inset:0;pointer-events:none;z-index:5;display:none;background:radial-gradient(circle at 50% 50%,transparent 0,transparent calc(min(42vw,42vh)),#000 calc(min(42vw,42vh) + 2px))}
+#aimS:before{content:'';position:absolute;left:50%;top:0;bottom:0;width:1px;background:rgba(0,0,0,.8)}#aimS:after{content:'';position:absolute;top:50%;left:0;right:0;height:1px;background:rgba(0,0,0,.8)}
+#bAim{right:176px;bottom:86px;width:54px;height:54px;background:#3a4a5a;display:none;font-size:22px}#bAim.on{background:#2ee6ff;color:#111}`;document.head.appendChild(st);
+  const x=document.createElement('div');x.id='aimX';document.body.appendChild(x);const s=document.createElement('div');s.id='aimS';document.body.appendChild(s);
+  const a=$('bF');if(a){const b=document.createElement('button');b.className='gb';b.id='bAim';b.textContent='🎯';b.setAttribute('aria-label','Richten');a.parentNode.appendChild(b);
+    b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();audio();AIM.btn=!AIM.btn})}}
+function aimUi(){const x=$('aimX'),s=$('aimS');const on=AIM.z>.3&&AIM.sc<.5,sc=AIM.sc>.5;
+  if(x){if(on!==(x.style.display==='block')){x.style.display=on?'block':'none'}x.style.opacity=Math.min(1,(AIM.z-.3)*2);x.classList.toggle('hit',AIM.fr)}
+  if(s&&sc!==(s.style.display==='block'))s.style.display=sc?'block':'none'}
+// ---------- muis (pc): rechtermuisknop ingedrukt = richten, muis bewegen = draaien
+addEventListener('contextmenu',e=>{if(ready&&!busy)e.preventDefault()});
+addEventListener('mousedown',e=>{if(e.button===2&&ready&&!busy){AIM.mouse=true}else if(e.button===0&&AIM.on&&e.target&&e.target.id==='touch'){fireHeld=true;fire()}});
+addEventListener('mouseup',e=>{if(e.button===2)AIM.mouse=false;if(e.button===0)fireHeld=false});
+addEventListener('mousemove',e=>{if(!AIM.mouse||!AIM.on)return;const s=(+OWS.asens||.8)*.0042;camYaw+=e.movementX*s;AIM.pitch=Math.max(-.35,Math.min(.95,AIM.pitch-e.movementY*s));CAMC.manual=0});
+addEventListener('blur',()=>{AIM.mouse=false});
+// ---------- vinger: tweede vinger slepen = camera draaien; bij richten mag ook de eerste vinger op de rechterhelft draaien
+{const T=$('touch');let id=null,lx=0,ly=0;
+  T.addEventListener('pointerdown',e=>{if(id!==null||busy||e.pointerType==='mouse')return;const q=TP(e);if(jid!==null||(AIM.on&&q.x>LW()*.45)){id=e.pointerId;lx=q.x;ly=q.y;try{T.setPointerCapture(id)}catch(_){}e.stopImmediatePropagation()}},{capture:true});
+  T.addEventListener('pointermove',e=>{if(e.pointerId!==id)return;const q=TP(e),dx=q.x-lx,dy=q.y-ly;lx=q.x;ly=q.y;e.stopImmediatePropagation();
+    const s=(AIM.on?(+OWS.asens||.8)*.0055:(+OWS.csens||1)*.007)*(AIM.on&&AIM.fr&&OWS.aa!==0?.5:1);camYaw+=dx*s;if(AIM.on)AIM.pitch=Math.max(-.35,Math.min(.95,AIM.pitch-dy*s));else CAMC.pitch=Math.max(-3,Math.min(6,CAMC.pitch+dy*.03));CAMC.manual=0;CAMC.used=true},{capture:true});
+  const up=e=>{if(e.pointerId===id){id=null;e.stopImmediatePropagation()}};T.addEventListener('pointerup',up,{capture:true});T.addEventListener('pointercancel',up,{capture:true})}
+// ---------- sterven: valt weg van de schutter (klap), lichte variatie in de val, bloedplas die groter wordt, bolletjes boven het hoofd weg
+const DIE=[];
+function owDie(e){if(!e||!e.g)return;const a=Math.atan2(P.z-e.z,P.x-e.x);e.a=a;e.g.rotation.y=Math.PI/2-a;const u=e.g.userData;
+  if(u.acts&&u.acts.Death)u.acts.Death.timeScale=.75+Math.random()*.5;u.mood=5;e.g.traverse(o=>{if(o.isSprite)o.visible=false});
+  const big=S.wcur==='shotgun'||S.wcur==='sniper'||S.wcur==='bazooka',f=big?3.6:1.8;DIE.push({e,vx:-Math.cos(a)*f,vz:-Math.sin(a)*f,t:0,b:0})}
+function dieTick(dt){for(let i=DIE.length-1;i>=0;i--){const d=DIE[i],e=d.e;d.t+=dt;
+  if(d.t<.5){const k=(1-d.t/.5)*dt,nx=e.x+d.vx*k,nz=e.z+d.vz*k;if(!blocked(nx,nz,.3)){e.x=nx;e.z=nz;if(e.g){e.g.position.x+=nx-e.g.position.x+(e.ox||0);e.g.position.z+=nz-e.g.position.z+(e.oz||0)}}}
+  if(d.t>.9&&d.b===0){d.b=1;decInit();decPut(DEC.blood,e.x+(e.ox||0)-d.vx*.25,.036,e.z+(e.oz||0)-d.vz*.25,null,null,.9)}
+  if(d.t>2.2&&d.b===1){d.b=2;decPut(DEC.blood,e.x+(e.ox||0)-d.vx*.3,.037,e.z+(e.oz||0)-d.vz*.3,null,null,1.5)}
+  if(d.t>3)DIE.splice(i,1)}}
 
 requestAnimationFrame(tick);
 }

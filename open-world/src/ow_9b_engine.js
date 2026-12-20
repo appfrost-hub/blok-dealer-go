@@ -29,10 +29,10 @@ function owEngine(dt){if(!AC||!NOISE)return;if(!ENG)engBuild();const t=now(),c=P
   const fq=kind==='brommer'?E.rpm/60:E.rpm/30;
   E.o1.frequency.setTargetAtTime(fq,t,.04);E.o2.frequency.setTargetAtTime(fq/2,t,.04);E.o3.frequency.setTargetAtTime(fq*2.01,t,.04);E.bp.frequency.setTargetAtTime(fq*3,t,.05);E.hi.gain.setTargetAtTime(buzz,t,.1);
   E.lfo.frequency.setTargetAtTime(kind==='brommer'?fq/4:fq/4,t,.05);E.lg.gain.setTargetAtTime(kind==='brommer'?.22:.3,t,.1);
-  E.f.frequency.setTargetAtTime(cut,t,.06);E.g.gain.setTargetAtTime(vol*.1,t,.08);
+  E.f.frequency.setTargetAtTime(cut,t,.06);E.g.gain.setTargetAtTime(vol*3.2*(K.two?1.1:1),t,.08);
   // terugslag bij schakelen of gas los op hoge toeren
   if(E.pop||(kind!=='brommer'&&thr<.05&&E.lastThr>.6&&E.rpm>3500)){E.pop=0;if(Math.random()<.6)engPop()}E.lastThr=thr;
   // gierende banden
   const slip=c.va===undefined?0:Math.abs(((c.a-c.va)%(Math.PI*2)+Math.PI*3)%(Math.PI*2)-Math.PI);const sq=K.two?0:Math.max(0,Math.min(1,(slip-.18)*2))*Math.min(1,sp/10);
-  E.ng.gain.setTargetAtTime(sq*.03,t,.06);E.nb.frequency.setTargetAtTime(1500+sp*30,t,.1)}
+  E.ng.gain.setTargetAtTime(sq*.09,t,.06);E.nb.frequency.setTargetAtTime(1500+sp*30,t,.1)}
 function engPop(){const t=now(),s=AC.createBufferSource(),f=AC.createBiquadFilter(),g=AC.createGain();s.buffer=NOISE;f.type='lowpass';f.frequency.value=600;g.gain.setValueAtTime(.08,t);g.gain.exponentialRampToValueAtTime(.001,t+.12);s.connect(f).connect(g).connect(SFX);s.start(t,Math.random()*.5,.15)}

@@ -32,20 +32,26 @@ function vehOwnedFix(){for(const c of cars)if((c.owned||c.misV)&&c!==P.car){c.dr
 const OWE=[];
 function spawnEnemy(p,o={}){const q=L(p);const g=human({shirt:o.shirt||pick(['#2a2a32','#3a2a2a','#1e2a3a','#4a1e2a']),skin:o.skin||pick(SKIN),cap:o.cap??1,capCol:o.capCol||'#111',gun:o.gun!==false?1:0,pants:'#18161c'});
   g.add(bubble(o.boss?'#ff4a5e':'#ff8a3a',o.boss?'☠':'✖'));const e={x:q.x,z:q.z,a:0,hp:o.hp||60,max:o.hp||60,enemy:1,g,mode:'idle',cool:rnd(1,2),aggro:o.aggro||26,name:o.name||'Bendelid',boss:!!o.boss,acc:o.acc||.28,dmg:o.dmg||7,sp:o.sp||4.4,keep:o.keep||10,ph:rnd(0,6),melee:!!o.melee,flee:0,unarmed:o.gun===false};OWE.push(e);return e}
-function killEnemy(e){e.mode='dead';e.dead=0;ST('enemies');setTimeout(()=>{scene.remove(e.g);const i=OWE.indexOf(e);if(i>=0)OWE.splice(i,1)},2600)}
-function owHitEnemy(e){if(e.hp<=0&&e.mode!=='dead')killEnemy(e);else if(e.mode==='idle')e.mode='attack';FX.hurt&&tone&&AC&&tone(now(),300,.06,'square',.05,SFX)}
-function owPunch(){if(P.car)return;P.fireT=.45;P.aimT=.3;let tgt=null,bd=2.4;for(const e of [...OWE,...cops,...civs,...dealers,...klanten]){if(e.mode==='dead')continue;const d=Math.hypot(e.x-P.x,e.z-P.z);if(d<bd){bd=d;tgt=e}}
-  if(AC)nz(now(),.08,'lowpass',700,.5,SFX);if(!tgt)return;P.a=Math.atan2(tgt.z-P.z,tgt.x-P.x);
-  if(tgt.enemy){tgt.hp-=22;owHitEnemy(tgt);tgt.x+=Math.cos(P.a)*.6;tgt.z+=Math.sin(P.a)*.6}
-  else if(cops.includes(tgt)){setChase(tgt);wanted(1);toast('Een agent slaan... slim.',true)}
-  else{tgt.flee=6;heat=Math.max(heat,6);if(Math.random()<.4)toast(pick(['"Ola! Zijt ge zot?"','"Ik bel de flikken!"','"Amai, wat een manieren."']))}}
+function killEnemy(e){e.mode='dead';e.dead=0;ST('enemies');owDie(e);setTimeout(()=>{scene.remove(e.g);const i=OWE.indexOf(e);if(i>=0)OWE.splice(i,1)},9000)}
+function owHitEnemy(e){if(e.g&&e.g.userData)e.g.userData.hurt=.5;if(e.hp<=0&&e.mode!=='dead')killEnemy(e);else if(e.mode==='idle')e.mode='attack';FX.hurt&&tone&&AC&&tone(now(),300,.06,'square',.05,SFX)}
+function owPunch(){if(P.car)return;P.fireT=.42;const u=P.g.userData;u.punch=.45;u.punchN=(u.punchN||0)+1;let tgt=null,bs=1e9;
+  for(const e of [...OWE,...cops,...civs,...dealers,...klanten]){if(e.mode==='dead'||(e.dead&&civs.includes(e)))continue;const d=Math.hypot(e.x-P.x,e.z-P.z);if(d>2.5)continue;const da=Math.abs(((Math.atan2(e.z-P.z,e.x-P.x)-P.a)%6.2832+9.4248)%6.2832-3.1416);if(da>1.4&&d>1.1)continue;const sc=d+da;if(sc<bs){bs=sc;tgt=e}}
+  if(AC)nz(now(),.07,'bandpass',900,.05,SFX);if(!tgt)return;P.a=Math.atan2(tgt.z-P.z,tgt.x-P.x);
+  // de klap komt aan als de arm gestrekt is
+  setTimeout(()=>{if(busy||Math.hypot(tgt.x-P.x,tgt.z-P.z)>2.8)return;if(AC){nz(now(),.09,'lowpass',380,.5,SFX);tone(now(),95,.08,'sine',.25,SFX)}
+    const kx=Math.cos(P.a)*.55,kz=Math.sin(P.a)*.55;if(!blocked(tgt.x+kx,tgt.z+kz,.4)){tgt.x+=kx;tgt.z+=kz}if(tgt.g&&tgt.g.userData)tgt.g.userData.hurt=.45;
+    if(typeof puff==='function')puff(tgt.x,1.45,tgt.z,['#fff3c0','#ffd27a','#ffffff'],3,1.5,.04,.25,{g:2});if(typeof camShake!=='undefined')camShake=Math.max(camShake||0,.12);
+    if(tgt.enemy){tgt.hp-=22;owHitEnemy(tgt)}
+    else if(cops.includes(tgt)){setChase(tgt);wanted(1);toast('Een agent slaan... slim.',true)}
+    else if(civs.includes(tgt)){hitCiv(tgt,11);heat=Math.max(heat,6);if(!tgt.dead&&Math.random()<.4)toast(pick(['"Ola! Zijt ge zot?"','"Ik bel de flikken!"','"Amai, wat een manieren."']))}
+    else{tgt.flee=6;heat=Math.max(heat,6)}},160)}
 function inCover(sx,sz){const a=Math.atan2(sz-P.z,sx-P.x);for(const r of [.8,1.3]){const x=P.x+Math.cos(a)*r,z=P.z+Math.sin(a)*r;if(blocked(x,z,.15)||carAt(x,z,.1))return true}return false}
 function enemyTick(dt){for(const e of OWE){if(e.mode==='dead'){e.dead+=dt;continue}const d=Math.hypot(e.x-P.x,e.z-P.z);
     if(e.mode==='idle'&&d<e.aggro&&(d<8||los(e.x,e.z,P.x,P.z)))e.mode='attack';
     if(e.mode!=='attack'){e.mv=false;continue}
     e.a=Math.atan2(P.z-e.z,P.x-e.x);const want=e.melee||e.unarmed?1.4:e.keep;
     if(d>want+2||!los(e.x,e.z,P.x,P.z)){toward(e,P.x,P.z,e.sp,dt);e.mv=true}else if(d<want-3){toward(e,e.x-(P.x-e.x),e.z-(P.z-e.z),e.sp*.6,dt);e.mv=true}else e.mv=false;
-    e.cool-=dt;if(e.cool<=0&&d<(e.melee||e.unarmed?2:30)&&los(e.x,e.z,P.x,P.z)){e.cool=e.melee||e.unarmed?1:rnd(.9,1.7);if(!(e.melee||e.unarmed)){tracer(e.x,e.z,P.x+rnd(-1,1),P.z+rnd(-1,1),0xff8a5a);bang(.35,.9)}
+    e.cool-=dt;if(e.cool<=0&&d<(e.melee||e.unarmed?2:30)&&los(e.x,e.z,P.x,P.z)){e.cool=e.melee||e.unarmed?1:rnd(.9,1.7);if(e.melee||e.unarmed){const gu=e.g.userData;gu.punch=.45;gu.punchN=(gu.punchN||0)+1;if(AC)nz(now(),.06,'lowpass',500,.25,SFX)}if(!(e.melee||e.unarmed)){tracer(e.x,e.z,P.x+rnd(-1,1),P.z+rnd(-1,1),0xff8a5a);bang(.35,.9)}
       let ch=e.acc*(P.car?.6:1)*(P.run?.7:1);if(inCover(e.x,e.z))ch*=.3;if(Math.random()<ch)hurt(e.dmg*(MS.easy?.6:1))}}}
 function enemyRender(t){for(const e of OWE){if(e.mode==='dead'){if(e.g.userData.mx){e.g.userData.dead=1;animH(e.g,t+e.ph,false)}else e.g.rotation.x=-Math.min(Math.PI/2,e.dead*4);continue}place(e.g,e.x,e.z,e.a);e.g.userData.mood=e.mode==='attack'?4:0;animH(e.g,t+e.ph,e.mv,12,e.mode==='attack'&&!e.unarmed)}}
 function clearEnemies(){for(const e of OWE.slice())scene.remove(e.g);OWE.length=0}

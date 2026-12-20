@@ -93,10 +93,17 @@ function padTick2(gp,b,pr){const m=padMenu();
 // ---------- camera met de rechterstick: dode zone, zachte curve, afvlakken, instelbaar
 const CAMC={sx:0,sy:0,manual:1e9,pitch:0,t:performance.now(),used:false};
 function owCamPad(gp){const nw=performance.now(),dt=Math.min(.1,(nw-CAMC.t)/1000);CAMC.t=nw;
-  const dz=.16,cv=v=>{const a=Math.abs(v);return a<dz?0:Math.sign(v)*Math.pow((a-dz)/(1-dz),1.7)};
+  const dz=.13,cv=v=>{const a=Math.abs(v);return a<dz?0:Math.sign(v)*Math.pow((a-dz)/(1-dz),1.8)};
   let rx=cv(gp.axes[2]||0),ry=cv(gp.axes[3]||0);const inv=+OWS.cinv||0;if(inv&1)rx=-rx;if(inv&2)ry=-ry;
-  const k=Math.min(1,dt*14);CAMC.sx+=(rx-CAMC.sx)*k;CAMC.sy+=(ry-CAMC.sy)*k;const sens=+OWS.csens||1;
-  if(Math.abs(CAMC.sx)>.01||Math.abs(CAMC.sy)>.01){camYaw+=CAMC.sx*2.4*sens*dt;CAMC.pitch=Math.max(-3,Math.min(6,CAMC.pitch+CAMC.sy*7*sens*dt));CAMC.manual=0;CAMC.used=true}}
+  // L2 = richten (inzoomen over de schouder)
+  AIM.pad=!P.car&&(gp.buttons[6]?.value||0)>.35;
+  owLook(rx,ry,dt,true)}
+// gemeenschappelijke camerabesturing voor stick, muis en vinger: afvlakken, versnellen bij volle uitslag, trager en preciezer bij richten
+function owLook(rx,ry,dt,stick){const sm=[30,14,8,5][OWS.csm??1]||14,k=Math.min(1,dt*sm);CAMC.sx+=(rx-CAMC.sx)*k;CAMC.sy+=(ry-CAMC.sy)*k;
+  const m=Math.hypot(CAMC.sx,CAMC.sy);CAMC.ramp=m>.85?Math.min(1.7,(CAMC.ramp||1)+dt*1.6):Math.max(1,(CAMC.ramp||1)-dt*4);
+  if(m<.01)return;const aim=AIM.on;let sens=(aim?(+OWS.asens||.8)*.62:(+OWS.csens||1))*(stick?CAMC.ramp:1);if(aim&&OWS.aa!==0&&AIM.fr)sens*=.45;
+  camYaw+=CAMC.sx*2.4*sens*dt;if(aim)AIM.pitch=Math.max(-.35,Math.min(.95,AIM.pitch-CAMC.sy*1.5*sens*dt));else CAMC.pitch=Math.max(-3,Math.min(6,CAMC.pitch+CAMC.sy*7*sens*dt));
+  CAMC.manual=0;CAMC.used=true}
 // hoe sterk de camera vanzelf achter je draait (0 = even niet, net zelf gedraaid)
 function owCamFollow(dt){CAMC.manual+=dt;const rec=OWS.crec===undefined?1:+OWS.crec;
   if(rec===0&&CAMC.used&&!P.car)return 0;const d=rec||1;
